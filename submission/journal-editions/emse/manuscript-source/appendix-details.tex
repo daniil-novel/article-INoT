@@ -1,0 +1,76 @@
+\clearpage
+\section{Controller diagrams}\label{app:uml}
+The controller reads the task requirements and selects the call structure (Fig.~\ref{fig:uml-route}). The single-call branch combines three actions in one model call. For a configuration that permits retries, Fig.~\ref{fig:uml-iteration} shows how this branch processes the response and when it stops.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.96\linewidth]{Fig2.pdf}
+\caption{Routing and return of the result. Both branches receive the remaining budgets.}\label{fig:uml-route}
+\end{figure}
+\FloatBarrier
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth,height=.79\textheight,keepaspectratio]{Fig3.pdf}
+\caption{Introspective pass with verification and limited retries. Tokens consumed by a response with a format error are logged.}\label{fig:uml-iteration}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.96\linewidth]{Fig4.pdf}
+\caption{Context preparation when compression is enabled. If mandatory blocks exceed the limit, the controller reports this before calling the model.}\label{fig:uml-context}
+\end{figure}
+\FloatBarrier
+\section{Comparison with the authors' SCC implementation}\label{subsec:scc}
+We compare Self-Collaboration Code Generation (SCC) as a more complex procedure in which roles interact and code is executed internally. We used the authors' code at revision \texttt{b471e120}~\cite{scc2024source}, retaining the role classes, instructions and controller logic. We adapted the calls to GPT-5.6 Luna through the CLI. We reduced the maximum number of developer iterations from four to two, allowing the initial program and at most one correction. The results apply to this configuration.
+
+The SCC tester generates examples. The controller runs the code on those examples in a container and may stop if execution raises no exception. It does not automatically compare the printed results with expected values. Completing the internal SCC procedure therefore does not by itself show that the task was solved. The final program is tested separately against the original BigCodeBench tests.
+
+Of 2,000 assignments per method, 1,600 were completed for SCC, 1,997 for SR and 1,998 for SN. There were 405 incomplete runs, comprising 397 infrastructure errors and eight suspended attempts. Most errors occurred when starting SCC containers. After checking the evaluation environment, there were 1,574 known outcomes for SCC, of which 809 were successes. SR had 1,067 successes in 1,964 evaluations, and SN had 1,064 in 1,965.
+
+We used the same final tests and counted failed programs in the same way as in the main comparison. The repeat design differed. We selected one, two or three repeats per task in advance, and some assignments did not finish. The paired SCC estimate therefore uses the repeats available for both methods, whereas the main series requires all three repeats in both conditions. We first averaged the differences within each task, then weighted the tasks equally. SCC minus SR was $-2.68$ percentage points on 883 tasks, with an interval of $[-4.72,\,-0.60]$. SCC minus SN was $-2.48$ percentage points on 882 tasks, with an interval of $[-4.50,\,-0.43]$. Both $p$-values were 0.02172 after the Holm correction within this separate family of two comparisons.
+
+The large number of missing outcomes limits this conclusion. The evaluation environment passed its controls for 941 of the 956 tasks in this series. Including all unknown outcomes for those 941 tasks gives extreme bounds of $[-12.98,\,+6.61]$ percentage points relative to SR and $[-13.14,\,+6.43]$ relative to SN. Both directions are possible. The observed advantage of SR and SN therefore cannot be generalized to the entire assigned SCC sample.
+
+For an additional check we retained 399 intermediate programs from incomplete SCC runs. Of 392 programs on eligible tasks, 196 passed the tests. An infrastructure failure could therefore interrupt a run after working code had already been produced. Intermediate programs do not replace the missing final output of the controller and are excluded from SCC's main success rate.
+
+On task pairs with complete resource data, the ratio of mean estimated costs was 3.138 for SCC/SR on 896 tasks and 2.939 for SCC/SN on 895 tasks. The descriptive intervals were $[3.07,\,3.21]$ and $[2.87,\,3.01]$. Completed SCC procedures with known token counts therefore required more resources. Missing outcomes leave quality across the full sample uncertain.
+
+
+\section{Materials for verifying the results}\label{app:materials}
+We checked the experimental results against revision \texttt{008b730a} on the \texttt{FSE-2027} branch of the \href{https://github.com/daniil-novel/article-INoT/tree/008b730a905277079710092ecf3881770eb100fc}{article-INoT} repository. It contains archives for the early series on 40, 200 and 80 tasks. Data for the expanded series and the SCC comparison are published in \path{submission/fse2027/artifact/fse2027-anonymous-analysis-artifact.zip}. The package contains assignment records and summaries in \path{primary/assignment_outcomes.jsonl}, \path{primary/summary.json}, \path{scc/assignment_outcomes.jsonl} and \path{scc/summary.json}. It supports recalculation of the results, although it does not include every dialogue or operational log.
+
+The complete working archives for the last two series are stored locally and are outside the cited GitHub revision. They are stored alongside the early series in the following folders under \path{reproducibility/results}.
+\begin{itemize}
+\item \path{20260908_codex_mini_dev40}
+\item \path{20260908_codex_mini_heldout200}
+\item \path{20260908_codex_mini_segregation80}
+\item \path{20260912_scale1000_luna_full}
+\item \path{20260913_scc2000_luna_full_v2}.
+\end{itemize}
+For the first four series, we used \path{analysis/summary.json} and the individual candidate records. For SCC, we used \path{amended-analysis/summary.json}, which corresponds to the 2,000 selected task--repeat pairs. It is kept separate from the analysis of the original plan for 9,000 assignments. The additional analyses are stored in \path{submission/fse2027/review} and the tables in \path{submission/fse2027/translation-ru}.
+
+In preparing this edition we used the stored records to recheck run counts, successes, the main differences and resource measures. For Table~\ref{tab:scale-quality-cost}, the source archive includes \path{analysis/quality_and_cost.py}. It reads \path{primary/assignment_outcomes.jsonl} and recalculates the measures on the common sample. This calculation used the archived responses from GPT-5.6 Luna. It checks that the data and analysis agree and uses the stored test outcomes.
+
+
+The source package includes \path{analysis/route-pilot} for the local pilot. The file \path{protocol.json} records the comparison conditions, the rates used to estimate cost and the mode-selection rule. The file \path{tasks.json} lists the 12 tasks and their grids of input values. The file \path{run.py} reproduces the prompts, run order and response checks. Before the first measurement, we recorded the assignment order, Ollama version, model-weight identifier and checksums of the protocol, tasks and runner in \path{recorded/manifest.json}.
+
+Each record in \path{recorded/runs.jsonl} contains the condition, selected mode, all prompts and responses, input and output token counts, elapsed time and test outcome. The program \path{analyze.py} rechecks all 60 responses, verifies their order, checksums and call counts, and recalculates Table~\ref{tab:pilot}. Python is sufficient to check the stored responses. Generating them again requires a local Llama~3.2~3B Instruct model in Ollama. The editable source for the diagrams in Appendix~\ref{app:uml} is in \path{figures/hybrid-activities.drawio}.
+
+\section{Costs excluded from the estimate at API rates}\label{app:tco}
+The costs of using the system extend beyond model calls. For one month, the total cost of ownership (TCO) is
+\begin{formulakey}
+\begin{equation}
+\mathrm{TCO}_{\mathrm{month}}=
+C_{\mathrm{inf,month}}+C_{\mathrm{hw}}+C_{\mathrm{energy}}+
+C_{\mathrm{storage}}+C_{\mathrm{ops}}.
+\end{equation}
+\begin{symbols}
+\sym{\mathrm{TCO}_{\mathrm{month}}}{total operating cost over one month}
+\sym{C_{\mathrm{inf,month}}}{model-service payments for that month}
+\sym{C_{\mathrm{hw}},\,C_{\mathrm{energy}}}{hardware rental or depreciation and electricity costs}
+\sym{C_{\mathrm{storage}},\,C_{\mathrm{ops}}}{storage and operations, including staff time}
+\end{symbols}
+\end{formulakey}
+All terms refer to the same period and use the same currency. A cost already included in the service rate is counted once.
+
+In the BigCodeBench series we measured token use and estimated its cost at the stated rates. We did not measure the full cost of deployment. For example, complex code checks may require additional servers and manual error analysis. The ratio of 2.78 in the main experiment therefore describes the estimated cost of model calls only. It does not describe the organization's total expenditure.

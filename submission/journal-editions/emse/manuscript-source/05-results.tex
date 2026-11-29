@@ -1,0 +1,312 @@
+\section{Experiments and results}\label{sec:eval}
+\subsection{Comparison conditions}
+We used BigCodeBench v0.1.4 in \texttt{instruct full} mode for the main comparisons~\cite{zhuo2024bigcodebench}. For each task the model receives the requirements for a Python function and must return a complete program. Once the program is ready, we check it against the original benchmark tests. During generation, we withheld the benchmark tests, the reference solution and the final test results from the model.
+
+Planning, writing code and reviewing it can take place in one prompt or in three sequential calls. In either case the instructions can name the roles (planner, implementer and reviewer) or number the stages (1, 2 and 3). This gives four conditions. We can compare call counts while keeping the labels the same, and compare labels while keeping the number of calls the same. In a fifth condition we ask directly for a program without prescribing stages (Table~\ref{tab:design}).
+
+\begin{table}[htbp]
+\caption{Conditions in the main comparison}
+\label{tab:design}
+\centering\small\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}lc>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Code & Calls & Labels & Requested operations \\
+\midrule
+D & 1 & No stages & Produce the program directly. \\
+SN & 1 & Stages 1, 2, 3 & Plan, code, check the result against the requirements and correct it. \\
+SR & 1 & Role names & A single call assigns the roles of planner, implementer and reviewer. \\
+MN & 3 & Stages 1, 2, 3 & The same operations in consecutive calls. \\
+\MultiCallRole{} & 3 & Role names & Three separate calls assign the roles of planner, implementer and reviewer. \\
+\botrule
+\end{tabularx}
+\end{table}
+\FloatBarrier
+
+SN, SR, MN and \MultiCallRole{} use identical wording for the actions themselves. When there are three calls, each receives the full task and all preceding visible responses. Splitting the work across three calls therefore introduces repeated context, intermediate messages and a separate generation at each stage. The experiment measures the combined effect of splitting the work in this way. It cannot isolate the contribution of each change.
+
+SR is an introspective call with named roles. In \MultiCallRole{} the same three actions and role names are distributed across sequential calls. Both methods use tests to check the final program. This comparison uses no context compression, automatic selection of the number of calls or repairs based on external test results. It does not reproduce the original INoT method in full. It examines the principle the approaches share, namely grouping actions within one call.
+
+The first three BigCodeBench series used model identifier \texttt{gpt-5.4-mini} and the remaining two used \texttt{gpt-5.6-luna}. All five used reasoning setting \texttt{medium} via Codex CLI 0.153.4 with subscription access. Each call started a fresh session without user instructions or project files. Tools were disabled in D, SN, SR, MN and \MultiCallRole{}. Appendix~\ref{subsec:scc} describes SCC's internal checks.
+
+Repeats are necessary because the same model can produce different programs in response to the same prompt. Each repeat generated a fresh program for the same task under the same condition. Earlier programs were not revised, and the hidden tests were never used to select the best answer. We could not verify control over the model's random state on the provider's side. No common hard limit on output tokens was set. Each call had a time limit of 180 seconds in the 40- and 200-task series and 600 seconds in the 80- and 1,000-task series. We recorded a network failure or timeout as an incomplete run. The quality of the missing program remained unknown.
+
+The main 1,000-task generation ran on 8--11 September 2026 UTC. Selected SCC assignments ended on 11--13 September. The first 200-task comparison ran on 8 September. Archive directory dates identify snapshots and can differ from execution dates. Later analyses, including the additions of 3 October, used these same records.
+
+\subsection{Five BigCodeBench series}
+Each row of Table~\ref{tab:series} describes one series and gives its number of distinct tasks. An \emph{assignment} is a planned run of a particular method on a particular task at a specified repeat index. The \emph{Completed} column counts the programs returned. \emph{Evaluated} counts the subset for which a reliable test outcome was available.
+
+\begin{table}[htbp]
+\caption{Size of each BigCodeBench series}
+\label{tab:series}
+\centering\small\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xrrrr@{}}
+\toprule
+Series & Tasks & Assigned & Completed & Evaluated \\
+\midrule
+Development & 40 & 400 & 400 & 390 \\
+First comparison & 200 & 1,000 & 996 & 963 \\
+Prompt formatting & 80 & 320 & 320 & 316 \\
+Expanded comparison & 1,000 & 15,000 & 14,961 & 14,736 \\
+SCC comparison & 956 & 6,000 & 5,595 & 5,503 \\
+\botrule
+\end{tabularx}
+\end{table}
+\FloatBarrier
+
+We used 40 tasks to check the entire procedure. We extracted a Python program from each response, ran it on the BigCodeBench tests in an isolated environment and recorded whether it passed. Each of five conditions had two repeats. We report these results separately from the main comparisons of token use and quality. The first main comparison used 200 other tasks, with one fresh generation in each of five conditions. We selected tasks from a random permutation of eligible identifiers, using 20260908 as the seed for Python's random number generator. When a control revealed a problem with the environment, the task stayed in the plan and was never replaced with a more convenient one.
+
+On 80 new tasks we compared two ways of formatting instructions within a single call. In the first, each action began on a new line with a label in square brackets (Appendix~\ref{app:prompt-lines}). In the second, the same actions appeared in one paragraph, with a colon after each label (Appendix~\ref{app:prompt-paragraph}). Each format had one version with the role labels \texttt{PLANNER}, \texttt{IMPLEMENTER} and \texttt{REVIEWER} and another with the neutral labels \texttt{STAGE 1}, \texttt{STAGE 2} and \texttt{STAGE 3}. Both versions asked the model to plan, write the function and check its own code. The external tests scored the finished program, allowing us to compare prompt wording but not the work of each stage separately. The four combinations produced 320 programs. These 80 tasks did not overlap with the 40 development tasks or the first 200 comparison tasks.
+
+In the expanded series we added 800 new tasks to the original 200. For each of the 1,000 tasks we planned three runs for each of the five methods. This gave $1\,000\times3=3\,000$ runs per method and 15,000 across the series. Three methods required one call per run and two required three. The complete plan therefore called for $3\,000\times(1+1+1+3+3)=27\,000$ model calls.
+
+Three repeats preserved task coverage within the available budget. Five would have required 25,000 assignments. Three repeats do not by themselves guarantee a particular precision. We averaged runs within each task, estimated differences across tasks and constructed intervals. All responses were newly generated, including those on the original 200 tasks. The change from mini to Luna coincided with changes in sample size and number of repeats, precluding attribution to any one factor.
+
+For the SCC comparison we selected the first 2,000 task--repeat pairs in a randomly shuffled order. Each pair was assigned SN, SR and SCC, giving 6,000 runs. The pairs covered 956 tasks from the expanded series. We selected one repeat for 212 tasks, two for 444 and three for 300. The original plan for 9,000 assignments was reduced after generation began and before we inspected SCC's test performance. We retained both the plan and the amendment. The five series together contain 1,120 distinct BigCodeBench task identifiers. Adding the sizes of the overlapping samples would count some tasks more than once.
+
+\subsection{Program evaluation and missing outcomes}\label{subsec:missing-outcomes}
+Before evaluating model responses, we tested the reference solution and a deliberately incorrect program for each task. A task entered the quality analysis if the reference solution passed and the incorrect program failed. These controls help distinguish an error in the model's response from a problem with the evaluation environment. The standard BigCodeBench evaluator ran the programs in an isolated container without network access. The original tests were never changed to suit the model's answers. For each program, we retained the outcome, the evaluator's messages and the link to its assignment.
+
+We calculated the success rate by dividing the number of programs that passed all tests by the number with a known outcome. An outcome could be missing for two reasons. Generation might have stopped before the model returned a program, or the evaluation environment might have failed its controls for the task. We recorded the two cases separately and excluded both from the success rate among known outcomes. Programs that could be tested and failed remained in the analysis as failures. Excluding unknown outcomes therefore does not exclude incorrect code. We retained all known costs of incomplete runs and marked missing token counts as unknown.
+
+We compared the two methods on the same tasks. For the primary estimate in the expanded series, all three outcomes had to be available under both conditions. We first averaged the three repeats within each task, then calculated the difference between conditions. The overall estimate was the average of these differences, with equal weight for each task. Consequently, three repeats did not count as three independent tasks, and the number of complete pairs could vary from one comparison to another.
+
+We specified four quality comparisons in advance: SR against SN, \MultiCallRole{} against MN, MN against SN, and \MultiCallRole{} against SR. We used the exact two-sided McNemar test in the 200-task series and two-sided paired $t$-tests on task-level means in the 1,000-task series. We based significance decisions on the Holm correction~\cite{holm1979}. Under the assumptions of the tests, it limits the probability of at least one false positive across these four comparisons to 0.05.
+
+Alongside the estimates we report descriptive 95\% intervals. We drew 10,000 samples of whole tasks with replacement, keeping all repeats of each selected task together. This bootstrap measures uncertainty in the estimate while preserving the relationship between repeats of the same task. These intervals apply to individual comparisons. We used the Holm-adjusted tests to decide significance across the four comparisons.
+
+The main estimate uses tasks with known outcomes. To see how sensitive the conclusion is across the entire assigned sample, we also calculate the lowest and highest possible mean differences. Let $D$ be the difference between the known success counts for methods $A$ and $B$, let $U_A$ and $U_B$ be the respective numbers of runs with unknown outcomes, and let $N$ be the number of runs assigned per method. The lower bound is $100(D-U_B)/N$ percentage points. It applies if all unknown outcomes for $B$ are successes and all those for $A$ are failures. Reversing these assignments gives the upper bound $100(D+U_A)/N$. The minimum and maximum observed outcomes describe variation among individual observations. The calculated bounds instead show how far missing outcomes could shift the mean difference across all assigned tasks.
+
+We saved the original plan for the expanded series before generation began and ran the controls before inspecting the quality of the responses. This was a local record of the protocol. The study was not preregistered externally. After an interruption we resumed only assignments for which no call had yet started. Once a call had started, a failed run was never replaced by a fresh attempt in the same cell. We shuffled the order of assignments, but parallel execution and failures also affected their actual completion times.
+
+\subsection{Quality on 1,000 tasks}\label{subsec:scale}
+Of the 15,000 planned runs, 14,961 produced a final program. The other 39 ended without final code. Their test outcomes are unknown. We account separately for the known costs of stages that had already run.
+
+The test environment passed its controls on 985 of the 1,000 tasks. The other 15 tasks produced 225 programs whose test outcomes were unreliable. In total, $14\,961-225=14\,736$ runs had known outcomes. In the other 264 cases either no finished program was available or it could not be evaluated reliably. Table~\ref{tab:scale-quality} gives each method's success rate among programs with a known outcome.
+
+\begin{table}[htbp]
+\caption{Quality in the expanded series at the level of individual generations}
+\label{tab:scale-quality}
+\centering\small\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Condition & Completed & Evaluated & Passed & Pass rate, \% \\
+\midrule
+D & 2,996 & 2,951 & 1,611 & 54.59 \\
+SN & 2,998 & 2,953 & 1,604 & 54.32 \\
+SR & 2,997 & 2,952 & 1,581 & 53.56 \\
+MN & 2,983 & 2,938 & 1,471 & 50.07 \\
+\MultiCallRole{} & 2,987 & 2,942 & 1,514 & 51.46 \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+Each condition was assigned 3,000 generations. The rows of Table~\ref{tab:scale-quality} contain different sets of known outcomes, so subtracting the percentages in that table does not give the paired estimate. Table~\ref{tab:scale-contrasts} compares the same tasks with all repeats available. Its last two rows show one call minus three. A positive difference favors one call. Reversing the sign of the original contrast leaves the two-sided test unchanged. We express the difference in percentage points (pp).
+
+\begin{table}[htbp]
+\caption{Paired differences in success on the 1,000-task series}
+\label{tab:scale-contrasts}
+\centering\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Contrast & Tasks & Difference, pp & 95\% interval & Holm $p$ \\
+\midrule
+SR $-$ SN & 982 & $-0.75$ & $[-1.97,\,+0.44]$ & 0.23575 \\
+\MultiCallRole{} $-$ MN & 964 & $+1.35$ & $[+0.17,\,+2.56]$ & 0.05986 \\
+SN $-$ MN & 968 & $+4.17$ & $[+2.75,\,+5.65]$ & $1.34\cdot10^{-7}$ \\
+SR $-$ \MultiCallRole{} & 971 & $+2.13$ & $[+0.82,\,+3.43]$ & 0.00445 \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+To compare SR with \MultiCallRole{}, we used the 971 tasks with complete test outcomes. Each method produced $971\times3=2\,913$ programs. With one call, 1,562 programs passed all tests. With three calls, 1,500 did. The difference in success rates is therefore $(1\,562-1\,500)/2\,913\times100\approx2.13$ percentage points.
+
+To estimate the precision of this difference, we drew 10,000 random samples of 971 tasks from the original sample. A task could be selected more than once. Each time it was selected, we included all six outcomes. We recalculated the difference in success rates for each sample. Trimming the lowest 2.5\% and highest 2.5\% of the estimates gave a 95\% confidence interval from 0.82 to 3.43 percentage points (Table~\ref{tab:scale-contrasts}).
+
+With numbered stages, the advantage of one call (SN) over three (MN) was 4.17 percentage points. Both call-count comparisons were statistically significant after the Holm correction. The direction of the differences held even when all missing outcomes were assigned in favor of three calls. Across all 1,000 tasks the extreme bounds were $[+0.30,\,+3.83]$ percentage points for SR minus \MultiCallRole{} and $[+2.37,\,+6.00]$ for SN minus MN.
+
+We found no statistically confirmed improvement from the role names themselves. The difference between SR and SN was not significant. For \MultiCallRole{} minus MN the estimate was positive, but the adjusted $p=0.05986$ exceeded 0.05. The descriptive interval for this difference excluded zero, but it did not account for simultaneous testing of four hypotheses. This illustrates why the interval for an individual estimate and the adjusted significance decision must be distinguished. A small effect remains possible.
+
+\subsection{Robustness checks for the main result}
+After the main analysis, we ran several additional checks on the stored data. These help establish the scope of the conclusion. They do not change the four prespecified tests or add any new generations.
+
+First, we constructed more stringent intervals for the same four differences to account for their joint estimation. Each Student's \(t\) interval has a confidence level of 98.75\%. Under the assumptions of the task-level analysis, the Bonferroni rule gives approximate simultaneous coverage of at least 95\%. Table~\ref{tab:precision} shows the intervals. Both differences between one and three calls remain positive. The intervals for the effects of role names include zero and allow for a small gain of up to 0.83 percentage points with one call and up to 2.90 with three.
+
+\begin{table}[htbp]
+\caption{Simultaneous intervals for the four quality contrasts}
+\label{tab:precision}
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Contrast & Tasks & 98.75\% interval, pp \\
+\midrule
+SR $-$ SN & 982 & $[-2.32,\,+0.83]$ \\
+\MultiCallRole{} $-$ MN & 964 & $[-0.20,\,+2.90]$ \\
+SN $-$ MN & 968 & $[+2.29,\,+6.04]$ \\
+SR $-$ \MultiCallRole{} & 971 & $[+0.46,\,+3.80]$ \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+We then divided the results by generation period. The first generation batch produced 5,551 programs and the subsequent batches produced 9,410. In each period we compared only repeats with known outcomes for both methods. We averaged differences first within tasks and then across tasks. Table~\ref{tab:temporal} shows all four comparisons. The estimated advantage of one call was positive in both periods. However, the early interval for SR minus \MultiCallRole{} includes zero, so the early data alone cannot establish the direction of this difference with confidence. The periods contain some of the same tasks and are not independent replications. This check also cannot rule out changes to the provider's model.
+
+\begin{table}[htbp]
+\caption{Differences in success by generation period}
+\label{tab:temporal}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Contrast & Period & Tasks & \shortstack{Matched\\repeats$^*$} & \shortstack{Difference, pp\\{}[95\% interval]} \\
+\midrule
+SR $-$ SN & First & 740 & 1,096 & $-1.42\;[-3.54,\,+0.74]$ \\
+ & Later & 936 & 1,855 & $-0.66\;[-2.23,\,+0.91]$ \\
+\MultiCallRole{} $-$ MN & First & 736 & 1,090 & $+0.79\;[-1.40,\,+2.99]$ \\
+ & Later & 934 & 1,844 & $+1.41\;[-0.11,\,+2.93]$ \\
+SN $-$ MN & First & 737 & 1,092 & $+4.27\;[+1.99,\,+6.56]$ \\
+ & Later & 934 & 1,846 & $+4.46\;[+2.61,\,+6.37]$ \\
+SR $-$ \MultiCallRole{} & First & 738 & 1,092 & $+2.06\;[-0.14,\,+4.27]$ \\
+ & Later & 934 & 1,849 & $+2.37\;[+0.77,\,+4.00]$ \\
+\botrule
+\end{tabular}
+\par\smallskip\raggedright\footnotesize $^*$Number of paired repeats with known outcomes for both methods. The intervals are descriptive and use 10,000 resamples of whole tasks, with the PCG64 generator and seed 20261003.
+\end{table}
+\FloatBarrier
+
+Another check accounted for how the sample was assembled. Of the 1,000 tasks, 200 had appeared in an earlier series and 800 were used for the first time. Table~\ref{tab:subgroups} examines the two groups separately. One call retained its advantage on the 800 new task identifiers, gaining 4.17 percentage points with neutral instructions and 2.35 with role names. The main result therefore does not depend on the earlier 200 tasks alone. All programs were generated afresh, including those for the earlier tasks.
+
+\begin{table}[htbp]
+\caption{Differences in success on previously used and newly sampled tasks}
+\label{tab:subgroups}
+\centering\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}llrl@{}}
+\toprule
+Contrast & Sample & Tasks & \shortstack{Difference, pp\\{}[95\% interval]} \\
+\midrule
+SR $-$ SN & Earlier 200 & 194 & $-1.03\;[-3.78,\,+1.72]$ \\
+ & New 800 & 788 & $-0.68\;[-2.07,\,+0.72]$ \\
+\MultiCallRole{} $-$ MN & Earlier 200 & 190 & $+1.93\;[-0.70,\,+4.56]$ \\
+ & New 800 & 774 & $+1.21\;[-0.13,\,+2.58]$ \\
+SN $-$ MN & Earlier 200 & 192 & $+4.17\;[+0.87,\,+7.64]$ \\
+ & New 800 & 776 & $+4.17\;[+2.58,\,+5.84]$ \\
+SR $-$ \MultiCallRole{} & Earlier 200 & 190 & $+1.23\;[-1.23,\,+3.68]$ \\
+ & New 800 & 781 & $+2.35\;[+0.81,\,+3.88]$ \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+Finally, we checked how similar the tasks were. For each instruction we removed the standard closing paragraph, converted the text to a common case and compared sets of five-word sequences. The Jaccard similarity is the number of shared elements divided by the number of distinct elements in the union of the two sets. We linked instructions with a similarity of at least 0.70. We also checked thresholds of 0.50 and 0.90 separately.
+
+The combined rule also considered three other types of match. We looked for identical instructions after normalizing whitespace, matching reference-code structures after removing docstrings, and similar sets of names and literals in the code. The last criterion required at least 20 identifier occurrences in each program, a Jaccard similarity of at least 0.80 and a similarity of at least 0.70 when repeated occurrences were taken into account. We constructed links across all 1,140 BigCodeBench tasks and grouped tasks connected either directly or through other tasks. Restricting the result to the selected 1,000 tasks gave 992 groups.
+
+We resampled whole groups while retaining task weights. The intervals for SR minus SN and \MultiCallRole{} minus MN were $[-1.99,\,+0.47]$ and $[+0.14,\,+2.60]$ percentage points. For SN minus MN and SR minus \MultiCallRole{}, they were $[+2.72,\,+5.69]$ and $[+0.79,\,+3.44]$. We used 10,000 resamples, the PCG64 generator and seed 20260911. The main result retained its direction after accounting for similarity in this way. We recorded the protocol for this check on 11 September, while generation was already under way. The check covers the specified forms of similarity. It cannot establish that all tasks are independent or that none appeared in the model's training data.
+
+\subsection{Comparison with a direct prompt}
+The direct request D provides a reference point for assessing the value of the additional stages. Its paired comparisons in Table~\ref{tab:direct} were exploratory and followed the main analysis. They fall outside the family of four Holm-adjusted tests.
+
+\begin{table}[htbp]
+\caption{Exploratory quality contrasts with the direct prompt}
+\label{tab:direct}
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Contrast & Tasks & Difference, pp & 95\% interval \\
+\midrule
+D $-$ SN & 980 & $+0.27$ & $[-0.88,\,+1.43]$ \\
+D $-$ SR & 979 & $+0.95$ & $[-0.17,\,+2.11]$ \\
+D $-$ MN & 966 & $+4.59$ & $[+2.97,\,+6.18]$ \\
+D $-$ \MultiCallRole{} & 970 & $+3.20$ & $[+1.82,\,+4.64]$ \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+The differences between D and a single neutral or role-labeled call were small. Both intervals included zero, leaving the ordering uncertain and providing no proof of equality. Compared with three calls, D had an observed success rate 3.20--4.59 percentage points higher. A direct request therefore provides another useful comparison when assessing the value of grouping stages. SR's advantage over \MultiCallRole{} alone does not make it the best of the five conditions.
+
+In the comparison with the multistage SCC procedure, the difference in success rates for SCC minus SR was $-2.68$ percentage points on the 883 tasks with repeats available for both methods. The interval accounting for all unknown outcomes on the 941 eligible tasks allowed effects in either direction. On the 896 tasks with complete paired token counts, SCC had 3.14 times the estimated cost of SR. Appendix~\ref{subsec:scc} gives the implementation details and full analysis.
+
+\subsection{Token use and estimated cost}
+Token use includes the inputs and outputs of every call, including repeated context and intermediate responses. Cached tokens are already part of the input count, and reasoning tokens are part of the output count. We counted each only once.
+
+We translated these counts into monetary estimates using the recorded rates for the service's application programming interface (API). Per million uncached input, cached input and output tokens, respectively, the rates were \$0.75, \$0.075 and \$4.50 for mini and \$0.20, \$0.02 and \$1.20 for Luna. These are fixed conversion rates. We used subscription access for the experiment, so the estimates measure neither actual API charges nor the subscription price. They exclude researcher time and the computational cost of running the evaluator.
+
+We compared resources on tasks with all three repeats and known token counts for both methods. We first averaged the repeats within each task and then averaged over the common set of tasks. Table~\ref{tab:scale-resources} reports the ratio of those means. For example, a ratio of 2.780 for \MultiCallRole{}/SR means that three sequential calls cost an estimated 2.780 times as much as one introspective call at the recorded rates. The sets of complete task pairs for quality and resources can differ.
+
+\begin{table}[htbp]
+\caption{Resource ratios for three calls relative to one}
+\label{tab:scale-resources}
+\centering\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Contrast & Tasks & Tokens & \shortstack{Estimated\\API cost} & No cache discount \\
+\midrule
+MN / SN & 983 & 3.078 & 2.672 & 2.777 \\
+\MultiCallRole{} / SR & 986 & 3.090 & 2.780 & 2.867 \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+Three sequential calls (\MultiCallRole{}) used 3.09 times as many tokens and had 2.78 times the estimated cost of one introspective call (SR). In the reverse comparison, SR used \textbf{67.6\% fewer tokens} than \MultiCallRole{}. The descriptive 95\% interval for the \MultiCallRole{}/SR cost ratio was $[2.74,\,2.82]$, and the interval for MN/SN was $[2.63,\,2.71]$. One call also cost less when all input tokens were priced at the same rate with no discount for caching.
+
+How much was the saving in monetary terms? On tasks with complete data, three calls with role names used an average of 8,510 more tokens per program than one call with the same roles. With numbered stages the difference was 8,582 tokens. At the rates we used, this amounted to \textbf{about \$1.60 per 1,000 generations} in both comparisons. This estimate applies to the short tasks in this series. Section~\ref{subsec:route-pilot} compares running times for another model on different tasks.
+
+At the recorded rates, all completed candidates across the five conditions of the main series had a known estimated cost of \$23.07. The known stages of incomplete runs added about \$0.03, for a total of \$23.10. Token counts were missing for 32 stages that had started, so their costs are excluded from that total. These totals indicate the scale of the study. We used complete pairs to compare costs on the same tasks in both conditions. This restriction alone does not eliminate potential bias due to missing data.
+
+Role names had a much smaller effect on resource use. The estimated cost ratio for SR/SN was 0.939 on 997 tasks, and that for \MultiCallRole{}/MN was 0.978 on 979. These are descriptive differences and should be read alongside the uncertainty about quality. We did not vary context length separately, so we did not estimate the threshold from Proposition~\ref{prop:savings} in this series.
+
+\subsection{Joint comparison on tasks with quality and usage data}
+Comparing costs requires token counts for all three runs of both methods with role names. On 14 of the 1,000 tasks, at least one of those six runs was interrupted. This left 986 tasks with complete counts. The testing environment failed its controls on 15 of them. Their costs were known and were included in the cost comparison.
+
+This left $986-15=971$ tasks for the joint assessment of cost and quality. Each method returned one final program per run, for a total of $971\times 3=2\,913$ programs per method. The cost estimate includes all these attempts, including those whose programs failed the tests. Table~\ref{tab:scale-quality-cost} reports both measures for the same sample.
+
+\begin{table}[htbp]
+\caption{Quality and usage on the same 971 tasks}
+\label{tab:scale-quality-cost}
+\centering\small\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Measure & SR & \MultiCallRole{} \\
+\midrule
+Runs & 2,913 & 2,913 \\
+Programs passing every test & 1,562 & 1,500 \\
+Programs passing, \% & 53.62 & 51.49 \\
+Mean tokens per run & 4,070 & 12,578 \\
+Estimated cost of all runs, US\$ & 2.60695 & 7.25753 \\
+Estimated cost per passing program, US\$ & 0.001669 & 0.004838 \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+The last row divides the total estimated cost by the number of successful programs. This is \(1/U_{\$}\) in Eq.~\eqref{eq:efficiency}. If the average cost per run and the success rate fall in the same proportion, the cost per successful program stays the same. In this sample SR increased the success rate by 2.13 percentage points and \textbf{reduced the cost per successful program by 65.5\%}. This is a descriptive recalculation on tasks with complete data. The estimated costs of the 15 tasks whose quality could not be evaluated were included in the cost analysis across 986 tasks.
+
+\subsection{Results from the first three series}
+In the development series, the evaluation environment passed its controls on 39 tasks. There were 78 known outcomes per condition. The numbers of successes were 42 for D, 34 for SN, 39 for SR, 39 for MN and 36 for \MultiCallRole{}. We used these results to develop the procedure and kept them separate from later series for hypothesis testing.
+
+In the first main comparison on 200 tasks, the success counts were 94/193 for D, 93/191 for SN, 92/193 for SR, 86/193 for MN and 88/193 for \MultiCallRole{}. Each numerator counts successful programs, and each denominator counts programs with an available evaluation. Four assignments did not finish. Seven tasks failed the environment controls. None of the four primary quality differences was statistically significant after the Holm correction. For example, SR minus SN was $-1.05$ percentage points with an interval of $[-4.71,\,+2.62]$. At the recorded rates, SR cost 18.45\% less than SN in the paired sample, while the quality difference remained uncertain.
+
+In the 80-task series we compared role names with numbered stages separately for each format, holding the requested actions constant. With instructions on separate lines, each version solved 44 of the 79 eligible tasks. The difference was zero, with a 95\% interval of $[-6.33,\,+6.33]$ percentage points. With a single paragraph the version with role names solved 42 tasks, and the version with stage numbers solved 43. The difference was $-1.27$ percentage points, with an interval of $[-10.13,\,+6.33]$. Both Holm-adjusted $p$-values were 1. The contribution of role names with the stages held constant remains uncertain. The intervals allow for either an increase or a decrease of several percentage points in the success rate.
+
+\input{pilot-results}
+\section{Scope and limitations}\label{sec:limits}
+Estimated cost covers calls to the model. Appendix~\ref{app:tco} describes the components of the full operating cost, including equipment, electricity and ongoing support.
+
+The main-series results apply to the generation of Python functions from BigCodeBench with the selected models and settings. Repairing a large repository requires locating files, understanding how they relate to one another and checking the resulting changes. The sample did not include complete repositories. Because BigCodeBench is public, it is also unclear whether any of its tasks appeared in the models' training data.
+
+Splitting the work into three calls changed how earlier responses were passed on and how often the task context was repeated. It also replaced one generation with three. The comparison therefore evaluates this particular way of organizing the work. We did not test the methods under equal computational budgets, isolate the contribution of each mechanism or test whether the findings transfer to independent model families. An additional call that brings in new information, a tool or useful feedback could produce a different result.
+
+A model name supplied by a service does not identify an immutable version. The time of a run, the state of the cache and infrastructure changes may affect observations. Comparing periods shows whether the direction of a difference held at different times during generation. It cannot establish whether the provider changed the model. Missing outcomes due to container problems are particularly important for SCC. Taking them into account changes what we can conclude about quality across the full sample.
+
+Finally, a model checking its own answer may repeat the original mistake, and compression may remove a necessary detail. For this reason Hybrid-INoT uses an external check to decide whether to accept a program. Even a passing result applies only to the tests that were run and does not prove correctness for every input. Generated code runs in a restricted environment. Role instructions alone provide no such protection.
+
+\section{Conclusion}
+On the 986 BigCodeBench tasks with complete token counts, one introspective call used 67.6\% fewer tokens than three sequential calls with the same roles. With three calls, the model received the full task context and the visible responses from all previous stages at each step. At API rates, the three calls had 2.78 times the estimated cost of one.
+
+Did the saving hold when we included attempts whose programs failed the tests? On 971 tasks with complete data, each method produced 2,913 programs. With one call, 1,562 programs (53.62\%) passed all tests. With three, 1,500 (51.49\%) did. The difference was 2.13 percentage points, with a 95\% confidence interval from 0.82 to 3.43 percentage points. Dividing the cost of all attempts for each method by its number of successful programs gives a 65.5\% reduction in estimated cost per success with one call.
+
+When the instructions used stage numbers in place of role names, one call also produced a higher proportion of successful programs. The advantage over three calls was 4.17 percentage points. The direction of the difference therefore held for both ways of labeling the instructions.
+
+We measured solution time separately on 12 short tasks with a local Llama~3.2~3B Instruct model. Six tasks required a separate reviewer session. The other six allowed a single call. The hybrid controller selected the mode from this requirement. All three methods with role names solved the same five tasks. From mode selection to the end of testing, the mean time was 0.66~s with one call, 1.35~s with hybrid selection and 1.93~s with three calls. In this pilot, one call used the fewest tokens. The hybrid method met the separate-session requirement while using fewer tokens on average than making three calls for every task.

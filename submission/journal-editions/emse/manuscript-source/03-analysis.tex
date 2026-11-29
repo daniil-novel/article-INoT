@@ -1,0 +1,159 @@
+\section{Accounting for tokens and monetary cost}\label{sec:analysis}
+\subsection{What contributes to token use?}
+We first count the tokens used for a single task. Let $L$ be the length of its initial context. We call one cycle of planning, generating candidates (possible programs for the task) and reviewing them a \emph{round}. We fix the number of main rounds at $n\ge1$ and assume that both methods complete them all. If a method can stop earlier, the bound below must be checked using the actual number of rounds.
+
+If the program requires corrections after the main rounds, all tokens in the extra calls, including those needed to send the context again, count toward the remaining usage. We denote this usage by $R_{\mathrm{MAS}}$ for the sequential procedure and by $R_{\mathrm H}$ for the introspective branch of the hybrid procedure.
+
+\Needspace{10\baselineskip}
+In the Classical-MAS method used for comparison, a round comprises $m\ge1$ separate calls in sequence, each performing one role. Every call receives the entire initial context of length $L$. In the introspective branch of Hybrid-INoT, each round uses one introspective call. Let $L_i$ be the length of the prepared shared context in call $i$. Total token use is the sum of these inputs and the remaining usage.
+\begin{formulakey}
+\begin{align}
+T_{\mathrm{MAS}}&=nmL+R_{\mathrm{MAS}},\label{eq:ledger-mas}\\
+T_{\mathrm{H}}&=T_{\mathrm{cmp}}+\sum_{i=1}^{n}L_i+R_{\mathrm{H}}.\label{eq:ledger-h}
+\end{align}
+\begin{symbols}
+\sym{T_{\mathrm{MAS}},\,T_{\mathrm H}}{all input and output tokens of the sequential procedure and the introspective branch, respectively}
+\sym{n,\ m}{number of principal rounds and number of separate calls in each sequential round}
+\sym{L,\ nmL}{initial context length in tokens and total number of tokens used to transmit it across the sequential rounds}
+\sym{i,\ L_i}{round index and prepared context length for its introspective call}
+\sym{T_{\mathrm{cmp}}}{tokens spent preparing and compressing context for the introspective branch}
+\sym{R_{\mathrm{MAS}},\,R_{\mathrm H}}{remaining tokens of each method, including instructions, responses, forwarded plans, model-based checks and all additional attempts}
+\end{symbols}
+\end{formulakey}
+Each token is counted once. Each equality applies to a fixed method of calling the model.
+
+The two procedures can produce different responses of different lengths. The terms $R_{\mathrm{MAS}}$ and $R_{\mathrm{H}}$ account for those differences. If each role receives only part of the context, the first term in Eq.~\eqref{eq:ledger-mas} is replaced by the sum of the lengths actually sent. The calculation thus depends on what each call contains.
+
+\subsection{A sufficient condition for saving tokens}
+Now consider a family of tasks with different context lengths $L$. To derive a general bound, we specify how quickly the various costs may grow. Whether these bounds hold for a particular model and set of tasks must be checked.
+
+\Needspace{14\baselineskip}
+\begin{assumption}\label{as:bounds}
+There are constants $\kappa\in(0,1]$ and $\gamma,\beta,c_0,c_1,d\ge0$, independent of $L$, such that every task in the family satisfies the following bounds.
+\begin{formulakey}
+\begin{align}
+\E[T_{\mathrm{cmp}}]&\le\gamma L+c_0,\\
+\E[L_i]&\le\kappa L+d\quad(i=1,\ldots,n),\\
+\E[R_{\mathrm{H}}]-\E[R_{\mathrm{MAS}}]&\le\beta L+c_1.
+\end{align}
+\begin{symbols}
+\sym{\E[\cdot]}{expectation over repeated runs of one procedure on a fixed task}
+\sym{L,\ i,\ n}{initial context length in tokens, round index and number of principal rounds}
+\sym{T_{\mathrm{cmp}},\,\gamma,\,c_0}{preparation usage, slope of its upper bound and its fixed allowance in tokens}
+\sym{L_i,\,\kappa,\,d}{length of the prepared context in round $i$, upper bound on the fraction of the initial length, and extra allowance in tokens per round, for example for diagnostics}
+\sym{R_{\mathrm H},\,R_{\mathrm{MAS}}}{remaining tokens of the introspective and sequential procedures, respectively}
+\sym{\beta,\,c_1}{slope and fixed token allowance in the upper bound on the difference in remaining usage}
+\end{symbols}
+\end{formulakey}
+All expectations are finite. The number of rounds and the number of calls in a sequential round are fixed.
+\end{assumption}
+
+The coefficients bound the growth in token use for the chosen family of tasks. Their values stay fixed as context length increases.
+
+\Needspace{11\baselineskip}
+\begin{proposition}[Conditional token savings]\label{prop:savings}
+Under Assumption~\ref{as:bounds}, define
+\begin{formulakey}
+\begin{equation}
+a=n(m-\kappa)-\gamma-\beta,\qquad b=c_0+nd+c_1,
+\end{equation}
+\begin{symbols}
+\sym{a}{slope of the lower savings bound, in tokens saved per token of initial context}
+\sym{b}{total fixed overhead in tokens}
+\sym{n,\ m}{number of principal rounds and number of sequential calls per round}
+\sym{\kappa,\,\gamma,\,\beta}{upper coefficients for prepared length, preparation usage and the difference in remaining usage, respectively}
+\sym{c_0,\ d,\ c_1}{fixed allowances for preparation, context per round and the difference in remaining usage, respectively}
+\end{symbols}
+\end{formulakey}
+\begin{formulakey}
+If $a>0$, every task in the family with $L>\tau_{\mathrm{bound}}=b/a$ satisfies
+\nopagebreak
+\begin{equation}
+\E[T_{\mathrm{MAS}}]-\E[T_{\mathrm{H}}]\ge aL-b>0.
+\label{eq:savings}
+\end{equation}
+\begin{symbols}
+\sym{\E[T_{\mathrm{MAS}}]-\E[T_{\mathrm H}]}{expected sequential usage minus expected introspective usage, measured in tokens}
+\sym{L,\ aL-b}{initial context length and the lower bound on token savings}
+\sym{a,\,b,\,\tau_{\mathrm{bound}}}{increase in the bound per initial token, fixed overhead and the threshold $b/a$ that the context length must exceed}
+\end{symbols}
+\end{formulakey}
+\end{proposition}
+\Needspace{11\baselineskip}
+\begin{proof}
+Subtract the mean token use of the introspective branch in Eq.~\eqref{eq:ledger-h} from that of the sequential procedure in Eq.~\eqref{eq:ledger-mas}. The sequential procedure spends $nmL$ tokens on the initial context. To obtain a lower bound on the difference, subtract the three upper bounds in Assumption~\ref{as:bounds} from this number. These cover context preparation, transmission of the prepared context over $n$ rounds and the difference in all remaining costs. Collecting terms gives $a$ as the coefficient of context length and $b$ as the fixed deduction. This gives Eq.~\eqref{eq:savings}. Adding expectations does not require usage in different rounds to be independent.
+\end{proof}
+
+For this sufficient condition to hold, the savings from sending the context fewer times must grow faster than the additional token use for compression, responses and retries. The threshold $\tau_{\mathrm{bound}}$ follows from the chosen upper bounds. The actual break-even point may therefore differ. When $a\le0$, this proof leaves the sign of the cost difference undetermined.
+
+\noindent\textbf{Numerical example.} Take one round ($n=1$) and three sequential calls ($m=3$). The introspective call receives the entire context ($\kappa=1$). There is no separate preparation cost or addition to the context length ($\gamma=c_0=d=0$). Suppose the difference in the remaining costs is bounded by half the initial length ($\beta=0.5$) plus a fixed $c_1=1\,000$ tokens. Substitution gives
+\begin{formulakey}
+\[
+\begin{aligned}
+ a &= 1(3-1)-0-0.5 = 1.5,\\
+ b &= 0+1\cdot 0+1\,000=1\,000,\\
+ b/a &=1\,000/1.5=666\tfrac{2}{3}.
+\end{aligned}
+\]
+\begin{symbols}
+\sym{a}{increase in the savings bound per token of initial context}
+\sym{b}{fixed overhead in tokens}
+\sym{b/a}{threshold initial context length in tokens}
+\end{symbols}
+\end{formulakey}
+The length must be strictly greater than the threshold. In this example the smallest integer length that guarantees savings is 667 tokens. For a context of 4,000 tokens, the lower bound on the savings is $1.5\cdot4\,000-1\,000=5\,000$ tokens. The parameters are hypothetical and serve to illustrate the calculation.
+
+\subsection{Token savings when quality can change}
+Fix a task $z$ and the settings for both procedures. Let $Q_{\mathrm{H}}$ and $Q_{\mathrm{MAS}}$ be the probabilities of passing the final check $q$ (Sect.~\ref{sec:metrics}) in a random run of each procedure. Its hidden tests may differ from the check $\mathcal{V}_z$ used to make repairs during a run. If a loss of up to $\delta$ percentage points in quality relative to Classical-MAS is acceptable, the joint criterion for token use and quality is
+\begin{formulakey}
+\begin{equation}
+\E[T_{\mathrm{H}}]<\E[T_{\mathrm{MAS}}],\qquad 100(Q_{\mathrm{H}}-Q_{\mathrm{MAS}})\ge -\delta.
+\label{eq:joint-criterion}
+\end{equation}
+\begin{symbols}
+\sym{\E[T_{\mathrm H}],\,\E[T_{\mathrm{MAS}}]}{expected token usage for introspective and sequential execution}
+\sym{Q_{\mathrm H},\,Q_{\mathrm{MAS}}}{success probabilities for the same procedures on independent verification}
+\sym{100(Q_{\mathrm H}-Q_{\mathrm{MAS}}),\,\delta}{success-rate difference and prespecified allowable loss, both in percentage points}
+\end{symbols}
+\end{formulakey}
+The first inequality follows from Proposition~\ref{prop:savings} under its assumptions. The second requires independent test results. With $\delta=0$ the criterion requires the probability of success to remain at least as high as for the baseline method.
+
+For a population of tasks, we average both parts of the criterion over the same task distribution. The theoretical bound also holds for that average if its assumptions and the condition on context length hold for every task in the family and the expected costs are finite.
+
+A formal test of non-inferiority requires the margin $\delta$ and confidence level to be specified before analyzing the data. The lower one-sided confidence bound on the difference must exceed $-\delta$. In the 1,000-task series we estimated the difference in pass rates and its two-sided interval (Sect.~\ref{subsec:scale}). The protocol for that series called for testing the difference against zero and analyzing token use separately. It specified no acceptable loss in quality.
+
+Applying the savings condition also requires checking whether the number of retries and the length of the error messages fit within the assumed bounds on token use.
+
+\subsection{An upper bound on total usage}
+Adding the limits of the individual calls gives an upper bound on total token use. Let $T_{\mathrm{prep}}^{\max}$ be the maximum token cost of preparation. For each iteration, set limits of $P_{\max}$ input tokens and $O_{\max}$ output tokens for the main model. Bound the total usage of any additional language models in that iteration by $S_{\max}$. Then
+\begin{formulakey}
+\begin{equation}
+T_{\mathrm{H}}\le T_{\mathrm{prep}}^{\max}+I(P_{\max}+O_{\max}+S_{\max}).
+\label{eq:worst}
+\end{equation}
+\begin{symbols}
+\sym{T_{\mathrm H},\,T_{\mathrm{prep}}^{\max}}{total introspective-branch usage and the preparation cap, both in tokens}
+\sym{I}{maximum number of iterations}
+\sym{P_{\max},\,O_{\max},\,S_{\max}}{per-iteration caps on main-model input, main-model output and aggregate auxiliary-model usage, in tokens}
+\end{symbols}
+\end{formulakey}
+The quantity $I$ limits the number of iterations. The context, instructions and forwarded history count toward $P_{\max}$. The text of all $K$ candidates and the reviewer's comments already fall within the single response limit $O_{\max}$. Multiplying by $K$ again would overestimate usage. Every new attempt uses one of the $I$ iterations. The bound therefore holds even if all attempts fail.
+
+Before each call, the system reserves the maximum amount that call can use from the remaining budget. If this control also covers preparation, $T_{\mathrm{H}}\le B$ holds. This requires the service to enforce the stated limits. Hidden reasoning tokens are counted using the service's own counter. If that counter is incomplete, the corresponding usage is marked as only partially observed.
+
+\subsection{Monetary cost}
+To calculate monetary cost, we multiply the number of tokens of each type by their price. Index every model call for one task by $j=1,\ldots,J_{\mathrm{all}}$. Let $p_j^{\mathrm{unc}}$ be the number of input tokens without a discount, $p_j^{\mathrm{cache}}$ the number discounted for caching and $r_j$ the number of billable output tokens. Caching allows previously processed input to be reused under the service's rules. Denote the corresponding prices per token by $c_j^{\mathrm{unc}}$, $c_j^{\mathrm{cache}}$ and $c_j^{\mathrm{out}}$. The cost of all calls is
+\begin{formulakey}
+\begin{equation}
+C_{\mathrm{inf}}=\sum_{j=1}^{J_{\mathrm{all}}}
+\left(c_j^{\mathrm{unc}}p_j^{\mathrm{unc}}+
+c_j^{\mathrm{cache}}p_j^{\mathrm{cache}}+c_j^{\mathrm{out}}r_j\right).
+\label{eq:cost}
+\end{equation}
+\begin{symbols}
+\sym{C_{\mathrm{inf}},\,j,\,J_{\mathrm{all}}}{cost of all model calls, index of the call and number of calls for one task}
+\sym{p_j^{\mathrm{unc}},\,p_j^{\mathrm{cache}},\,r_j}{uncached input, cached input and billed output tokens for call $j$}
+\sym{c_j^{\mathrm{unc}},\,c_j^{\mathrm{cache}},\,c_j^{\mathrm{out}}}{prices per token for the three categories in a common currency}
+\end{symbols}
+\end{formulakey}
+The quantity $C_{\mathrm{inf}}$ is the monetary cost of model calls. Divide a price per million tokens by $10^6$ to obtain the price per token. The rate's date and version are recorded for each calculation. Reasoning tokens are counted once in the category under which they are billed. The cost of external computation is calculated separately.

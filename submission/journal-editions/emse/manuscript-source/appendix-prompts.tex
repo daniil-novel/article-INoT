@@ -1,0 +1,30 @@
+\clearpage
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\newcommand{\PromptInput}[1]{\VerbatimInput[fontsize=\footnotesize,breaklines,breakanywhere=false]{#1}}
+
+\section{Instructions on separate lines}\label{app:prompt-lines}
+
+Below are two archived prompts for the same task, \texttt{BigCodeBench/735}. The wording of the actions, the task specification and the original context are identical. Only the labels preceding the actions differ. The same four variants were used for every task in this series. Long lines wrap to fit the page.
+
+\medskip
+\noindent\textbf{Common service instructions for all four conditions}
+\PromptInput{common-instructions.txt}
+
+\noindent\textbf{Prompt with role names}
+\PromptInput{role-boundary.txt}
+
+\noindent\textbf{Prompt with numbered stages}
+\PromptInput{neutral-boundary.txt}
+
+\clearpage
+\section{Instructions in a single paragraph}\label{app:prompt-paragraph}
+
+Here are two more archived prompts for the same task. In the block specifying the actions, spaces separate the instructions and a colon follows each label. Appendix~\ref{app:prompt-lines} gives the common system instruction.
+
+\medskip
+\noindent\textbf{Prompt with role names}
+\PromptInput{role-prose.txt}
+
+\noindent\textbf{Prompt with numbered stages}
+\PromptInput{neutral-prose.txt}

@@ -1,0 +1,32 @@
+\subsection{Hybrid selection of the number of calls}\label{subsec:route-pilot}
+For RQ4 we ran a separate series with a local Llama~3.2~3B Instruct model (Q4\_K\_M quantization, Ollama 0.40.16, NVIDIA GeForce GTX~1060 with 6~GB of memory). We wrote 12 short new tasks involving integer-valued Python functions. Examples included calculating a page offset, finding the length of the intersection of two intervals and converting a duration in seconds to whole minutes by rounding toward zero. The archived records for the 1,000 BigCodeBench tasks had no field specifying a worker-session requirement. We specified that requirement explicitly in the new series.
+
+Before generation we specified in the protocol that six tasks required a separate reviewer session. For the remaining six we allowed the stages to be combined. The controller reads this organizational requirement from the task record. It defines the pilot workload and does not measure task difficulty. None of the tasks required parallel execution. The hybrid method selected either one or three calls. Two comparison methods always made one call or always made three. All three methods used the same role names. Two further conditions replaced the role names with stage numbers, keeping the actions and call counts the same.
+
+Each task was run once in each of the five conditions. We shuffled the tasks. Starting from a random permutation, we shifted the order of conditions by one position from one task to the next. We fixed the random seed and set the temperature to zero. In a separate session the model received the task specification and the responses explicitly passed on from earlier stages. A separate plan was allowed up to 40 output tokens, and draft or final code up to 112. The hybrid method made fresh calls for every assignment. After one warm-up call, we completed 60 runs comprising 120 measured calls.
+
+In every condition the model had to return a Python function with a single \texttt{return} statement. The instructions listed the permitted numerical operations. An independent evaluator checked the form of the response and whether it returned the expected integer on every test input for the task. Across the 12 test sets there were 648 inputs, including boundary cases. The tests were hidden from the model. We timed the procedure from method selection to the end of verification, including intermediate requests. All calls ran sequentially on the warmed-up model. The cache was retained between conditions.
+
+\begin{table}[!ht]
+\caption{Local pilot on the same 12 tasks in each condition}\label{tab:pilot}
+\centering\small\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Method & Passes & Calls & Tokens & US\$/1,000 & Time (s) \\
+\midrule
+One, named (SR) & 5/12 & 12 & 186.8 & 0.0612 & 0.66 \\
+Routed (RouteMode) & 5/12 & 24 & 384.9 & 0.1272 & 1.35 \\
+Three, named (MAS) & 5/12 & 36 & 572.9 & 0.1876 & 1.93 \\
+\midrule
+One, numbered (SN) & 4/12 & 12 & 192.9 & 0.0636 & 0.68 \\
+Three, numbered (MN) & 4/12 & 36 & 608.2 & 0.2048 & 2.20 \\
+\botrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+The \emph{Calls} column gives the total number of calls across 12 runs. Tokens (input and output as reported by the model's counters) and elapsed time are averages per run, including failed runs. To compare prices we used the same illustrative rates with no discount for caching, \$0.20 per million input tokens and \$1.20 per million output tokens. Costs are expressed per 1,000 runs. Generation took place locally, so the monetary figures describe a pricing scenario.
+
+\textbf{The hybrid method and both fixed methods with role names passed the tests on the same five tasks.} Compared with always making three calls, the hybrid method used 188 fewer tokens per task on average and finished 0.58~s sooner. Compared with always making one call, it used 198 more tokens and took 0.70~s longer. These figures describe a workload in which exactly half the tasks required a separate session. Matching outcomes on 12 tasks with one generation per condition do not establish equal quality on other tasks. Absolute times depend on the hardware and the state of the cache.
+
+In the additional comparison of role names and stage numbers, the outcome changed on one of the 12 tasks in both call structures. With named roles, the program correctly calculated a position on a ring. With three neutral calls, the program returned an incorrect value when the ring had a positive number of positions. With one neutral call, the program matched the reference output on all inputs but used two \texttt{return} statements. An additional check allowing an early return raised SN's score from 4/12 to 5/12, with all other scores unchanged. For one call, the observed difference therefore concerned compliance with the response format. Outcomes agreed on the other 11 tasks. In the BigCodeBench series, the corresponding effects of role names were $-0.75$ and $+1.35$ percentage points (Table~\ref{tab:scale-contrasts}). These are different estimates for different models and task sets. Appendix~\ref{app:materials} provides the data, complete prompts and program for reproducing the calculations.
