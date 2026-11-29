@@ -1,0 +1,115 @@
+\section{Introduction}\label{sec:intro}
+\subsection{Language models in software engineering tasks}
+Suppose we need to write a function from a specification. We give a large language model (LLM) a prompt containing an instruction and the initial context. The context contains the information needed to solve the task. Besides the specification itself, it may include existing code and documentation. To see how the proposed program behaves on particular inputs, we run the code from the model's response on tests and compare the outputs with the expected results.
+
+It is helpful to look at the same work from three perspectives. The planner interprets the requirements and outlines a solution. The implementer writes the code according to that plan. The reviewer looks for errors in the code and proposes corrections. Here, a \emph{role} is an instruction to carry out a particular part of the work. \emph{Review} means that the model itself checks and corrects the code. Independent tests evaluate the finished program.
+
+We distinguish three terms. A \emph{prompt} is the message sent to the model. A \emph{call} sends that prompt to the model to obtain a response. A \emph{run} is one attempt to solve a task using the chosen method. If the plan, code and review are requested separately, three calls make up one run.
+
+In an \emph{introspective call} (SR), one prompt specifies three roles and the order of their work. It asks the model to make a plan first, write the code next and check it at the end. This principle draws on Introspection of Thought (INoT)~\cite{sun2025inot}. We can observe the instruction and the response. Neither tells us how the model organizes its intermediate reasoning.
+
+With \emph{sequential calls}, we can see what each stage passes to the next. In its first response, the model produces a plan. In the second prompt it receives the task specification and that plan, then writes a draft program. In the third prompt it receives the specification and both earlier responses so that it can check and correct the code. Every stage uses the same model, and each call receives the full initial context. We denote the version with named roles by \MultiCallRole{}.
+
+\subsection{The cost of sending the context more than once}
+Text length is measured in \emph{tokens}. A token is a unit into which the model divides text, such as a word, part of a word or a single character. The total comprises input tokens sent to the model and output tokens it generates. With sequential calls, the same part of the context is sent three times. The intermediate responses are added to it. Figure~\ref{fig:context-flow} shows where the repetition occurs.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Fig1.pdf}
+\caption{How the initial context $C$ is passed in three sequential calls and one introspective call. At the top, arrows between calls show where the responses go. At the bottom, arrows within the single block show the order of actions specified in one prompt. OpenAI Codex assisted with the Python source for this diagram.}
+\label{fig:context-flow}
+\end{figure}
+\FloatBarrier
+
+For example, if the shared context contains 4,000 tokens, three calls receive 12,000 input tokens of context between them. The introspective call receives 4,000. The difference is 8,000 tokens. Does combining calls therefore become more economical as the shared context grows? If everything else stays the same, each additional shared token increases the difference by two input tokens. To estimate total token use and its cost, we also need to account for the length of the instructions and responses, context preparation, caching and any calls to fix the code (Sect.~\ref{sec:analysis}).
+
+The call log tells us how many tokens the model received and generated. These counts are sufficient to estimate what the calls would cost at application programming interface (API) rates. Estimating energy consumption would require measurements of the computational load and the electricity used by the hardware. In the main series we compare token use, estimated cost and test results. We measure time to solution in a separate local pilot (Sect.~\ref{subsec:route-pilot}).
+
+We call the sequential method Classical-MAS in the analysis and \MultiCallRole{} in the experiment. Each of its calls receives the full context. Other ways of organizing the roles may pass information differently. An introspective call can produce a longer response, the review can miss an error, and a correction can require another call to the model. We therefore assess token savings alongside the proportion of programs that pass independent verification.
+
+\subsection{Aim, research questions and objectives}
+We aim to determine when one introspective call reduces token use and the estimated cost of generating code relative to three sequential calls, and to measure the change in quality relative to that baseline.
+
+Our measure of quality is the proportion of programs that pass all the tests for their task. We express it as a percentage, $p_{\mathrm{SR}}$ for the introspective call and $p_{\mathrm{base}}$ for the sequential baseline. Their difference $\Delta_Q=p_{\mathrm{SR}}-p_{\mathrm{base}}$ is measured in percentage points. If the acceptable decrease in quality is set in advance at $\delta\geq 0$ percentage points, the lower target for the difference is $-\delta$. In these experiments we estimate the difference in pass rates and its uncertainty. A separate test of non-inferiority requires a value for $\delta$ (Sect.~\ref{sec:analysis}).
+
+Our main question is \emph{when does combining the stages reduce token use and the estimated cost of all calls per task, and how does the pass rate change relative to the baseline?} We consider cost from the perspective of someone who accesses the model through an API or a subscription. In either case, the token count measures the volume of work sent to and returned by the model. Applying API rates estimates what that volume would cost under API billing. The actual subscription fee depends on the plan. The provider's hardware and energy costs are discussed separately (Sect.~\ref{sec:limits}).
+
+We ask four research questions.
+\begin{enumerate}
+\item \textbf{RQ1.} How does the proportion of programs that pass independent verification on BigCodeBench tests change when three sequential calls are replaced by one introspective call?
+\item \textbf{RQ2.} How does this change affect total input and output token use and the estimated cost of model calls, and under what conditions does combining the stages save tokens after accounting for context preparation, responses and possible repairs?
+\item \textbf{RQ3.} How does an introspective call compare with a direct prompt and with a multistep procedure that calls the model separately as analyst, developer and tester in terms of the proportion of programs passing the same independent tests, and how do the estimated costs of the introspective and multistep methods compare?
+\item \textbf{RQ4.} How do the proportion of successful programs, token use, estimated cost and time to solution change when a controller chooses one or three calls for each task according to a prespecified requirement for separating the work?
+\end{enumerate}
+
+The multistep method in RQ3 is Self-Collaboration Code Generation (SCC)~\cite{dong2023selfcollaboration}. In this procedure the same model takes the roles of analyst, developer and tester in turn. The controller runs the code on the tester's examples and can request a correction. The comparison with SCC therefore covers the whole procedure, including its internal checks. We evaluate the finished code in this comparison using independent BigCodeBench tests (Appendix~\ref{subsec:scc}).
+
+\Needspace{7\baselineskip}
+The study has five objectives.
+\begin{enumerate}
+\item Specify the content of the prompts, the model's assigned actions, the format of the final code and a common verification criterion so that the comparison can be reproduced on the same tasks.
+\item Derive conditions under which a procedure using an introspective call requires fewer tokens than a procedure using sequential calls, taking account of context preparation and possible repairs.
+\item Compare the ways of organizing calls on the same tasks. Include versions without role names to examine whether a difference is related to the division of the work itself or to the wording of the instruction.
+\item Assess code quality by the proportion of programs passing the tests and examine how variation across repeated generations and missing results affect the conclusion.
+\item Compare token use and estimated cost, including intermediate responses. Where runs are incomplete, include their known costs as well.
+\end{enumerate}
+
+A \emph{confidence interval} indicates the precision of the estimated difference in pass rates. In the main comparison, $A$ denotes one introspective call, SR, and $B$ denotes three sequential calls, \MultiCallRole{}. The outcome $Y_{imr}$ is 1 if the program from run $r$ of method $m$ on task $i$ passed the tests, and 0 if it failed. For each task we compare the pass rates over three runs of each method. We average the differences across $n$ tasks with six known outcomes and express the estimate in percentage points.
+\begin{formulakey}
+\[
+ d_i=\frac{1}{3}\sum_{r=1}^{3}(Y_{iAr}-Y_{iBr}),
+ \qquad \widehat{\Delta}_Q=\frac{100}{n}\sum_{i=1}^{n}d_i.
+\]
+\begin{symbols}
+\sym{i,\ r}{task index and index of one of its three runs}
+\sym{A,\ B}{methods being compared, with one and three calls respectively}
+\sym{Y_{iAr},\,Y_{iBr}}{test outcomes of the two programs in this repeat, coded as one for a pass and zero for a failure}
+\sym{d_i}{within-task difference in the fractions passing}
+\sym{n,\ \widehat{\Delta}_Q}{number of complete tasks and mean difference across them in percentage points}
+\end{symbols}
+\end{formulakey}
+We draw 10,000 new samples of $n$ tasks from the original sample. This is the \emph{paired bootstrap}~\cite{efron1986bootstrap}. A task may appear more than once in a sample. Each time it appears, we use its difference $d_i$ calculated from all six runs. If two programs from $A$ pass the tests for a task and one from $B$ passes, we use $d_i=2/3-1/3$. We recalculate the mean difference for each sample. The interval bounds exclude the lowest 2.5\% and the highest 2.5\% of these estimates. If the study were repeated, about 95\% of such intervals would cover the average difference in pass rates under the same settings and task-sampling procedure. This property depends on the assumptions of the method.
+
+Table~\ref{tab:scale-contrasts} gives four differences in pass rates. We compare one call with three separately for prompts with role names and for prompts with stage numbers. We also compare role names with stage numbers separately for one call and for three calls. To cover all four differences simultaneously with approximately 95\% confidence, we apply the Bonferroni adjustment~\cite{nistbonferroni} and construct each Student's \(t\) interval at level $1-0.05/4=98.75\%$ (Table~\ref{tab:precision}).
+
+\Needspace{6\baselineskip}
+Our main estimate uses tasks with complete results. We also check whether the missing results could change the conclusion across all 1,000 tasks. We assign the most extreme possible outcomes to the unknown results. Even the assignment least favorable to one call leaves the difference positive (Sect.~\ref{subsec:missing-outcomes}).
+
+\subsection{The introspective call and the main findings}
+In the main experiment, SR supplied the initial context and instructions for all three stages in one prompt. Each SR run made one model call. After generation, a separate BigCodeBench evaluator ran the code. The external tests provided a common quality criterion for all methods and ran without calling an LLM.
+
+The formal description of Hybrid-INoT in Sect.~\ref{sec:method} allows an additional mode. If the code fails a test available during the run, the error message can be returned to the model for a correction. This correction requires a second call, whose token use counts toward the total budget. In the BigCodeBench comparison the final tests ran after the model's last response. Section~\ref{sec:analysis} derives the token-saving condition for RQ2, allowing for context preparation, responses and possible corrections.
+
+We conducted five series of experiments on BigCodeBench~\cite{zhuo2024bigcodebench}, a set of Python function-writing tasks with supplied tests. We used 40 tasks to debug code extraction and execution. On 200 other tasks we compared the methods of calling the model for the first time. On 80 new tasks we examined whether the pass rate changes when the same instructions appear on separate lines or in a single paragraph and when stage numbers replace role names (Appendices~\ref{app:prompt-lines} and~\ref{app:prompt-paragraph}).
+
+We expanded the main series to 1,000 tasks, including the earlier 200. For each task we scheduled three fresh attempts with each of five methods. Of those 1,000 tasks, 956 were included in the fifth series for comparison with Self-Collaboration (SCC). Table~\ref{tab:series} and the text below it explain how the samples overlap.
+
+Why did the cost and quality comparisons use different samples? On 986 of the 1,000 tasks, both methods with named roles completed three runs each, and costs were known for all six runs. On 15 of those tasks, the test environment failed a control using a reference program and a deliberately incorrect one. The costs on these tasks are known, but their test results cannot reliably establish code quality.
+
+This left 971 tasks on which both measures could be compared. With one call, the proportion of programs passing every test was 2.13 percentage points higher and the total estimated cost was 64.1\% lower. Dividing the cost of all attempts by the number of programs that passed gives an estimated cost per passing program 65.5\% lower with one call than with three (Table~\ref{tab:scale-quality-cost}).
+
+In the separate local series for RQ4, the controller itself chooses the number of calls according to the requirement for the reviewer's session. In this comparison we measured the time from mode selection until the test result was available (Sect.~\ref{subsec:route-pilot}).
+
+\section{Related work and how our approach differs}\label{sec:related}
+\subsection{Intermediate reasoning and response revision}
+Wei et al.~\cite{wei2022cot} studied chain-of-thought prompting. The model receives examples in which intermediate steps precede the answer. On the arithmetic, logical and symbolic tasks studied, such examples increased the proportion of correct answers for several large models. This showed that how a prompt presents the reasoning can affect the result, although the size of the effect depends on the model and the task.
+
+In Self-Refine, Madaan et al.~\cite{madaan2023selfrefine} use one model to produce an answer, critique it and revise it. The three operations take place in successive model calls. Reflexion, introduced by Shinn et al.~\cite{shinn2023reflexion}, adds a memory of previous errors. Textual feedback is stored and reused on later attempts. It can come from the model or from the external environment.
+
+ReAct, introduced by Yao et al.~\cite{yao2022react}, alternates reasoning with actions such as looking up information. The resulting observation helps determine the next step. In Introspection of Thought (INoT), Sun and Zeng~\cite{sun2025inot} specify dialogue and self-checks through a program-like instruction. Hybrid-INoT builds on the idea of organizing role-specific actions in one model call and adds external code verification. The main experiment studies only how the prescribed actions are combined. It does not test whether our approach outperforms the original INoT.
+
+Turpin et al.~\cite{turpin2023unfaithful} showed that a written chain of reasoning may fail to reflect the reasons behind a model's answer. In Hybrid-INoT, the plan and the reviewer's comments therefore serve as working text. We assess their usefulness through the final program, resource use and independent test results.
+
+\subsection{Individual agents and programming tasks}
+Multi-agent systems distribute work among interacting participants~\cite{weiss1999,wooldridge2009}. MetaGPT~\cite{hong2023metagpt} and ChatDev~\cite{qian2023chatdev} apply this approach to software development. Participants perform different functions and exchange results. Each system's implementation determines the available tools and the context each participant receives.
+
+Surveys and studies of scaling discuss the difficulty of coordinating agents~\cite{guo2024survey,qian2024scaling}. One cost comes from repeatedly transmitting context and intermediate messages. The number of messages depends on the pattern of interaction. If every pair of roles exchanges messages, the number can grow quadratically with the number of roles. A sequential chain uses substantially fewer messages. Costs therefore need to be calculated for the particular workflow.
+
+Self-Collaboration Code Generation (SCC)~\cite{dong2023selfcollaboration} is close to the sequence studied here. Its analyst, developer and tester interact through separate model calls. For the comparison, we used the authors' SCC code and changed the calling interface and number of iterations. Appendix~\ref{subsec:scc} describes these changes. The SCC series evaluates the entire process, including its internal checks, whereas the main comparison studies one call against three.
+
+Code can be evaluated on tasks of different sizes. HumanEval~\cite{chen2021humaneval} contains tasks that ask for individual functions. SWE-bench~\cite{jimenez2023swebench} evaluates repairs to real repositories, and SWE-agent~\cite{yang2024sweagent} investigates how the interface for accessing files and tools affects the ability to solve those tasks. We chose BigCodeBench~\cite{zhuo2024bigcodebench}, whose tasks require Python functions that use libraries and meet detailed requirements. Its tests allow us to compare programs under the same conditions. Measurements in this series apply to individual Python functions.
+
+\subsection{Context compression and external checks}
+LongLLMLingua~\cite{jiang2023longllmlingua} and LLMLingua-2~\cite{pan2024llmlingua2} shorten input text while trying to preserve the information needed to answer. Jia et al.~\cite{jia2026compression} study code compression when fixing issues in repositories. Both methods in our main comparison receive the full initial context. Evaluating ways of compressing that context between calls falls outside the scope of this study.
+
+External tools check a program independently of how convincingly the model describes its solution. A test runs the code on specified inputs and compares the outputs with the expected values. Static analysis examines a program's properties without running it. A compiler detects violations of language rules and some interface mismatches. CoCoGen~\cite{bi2024cocogen} uses compiler feedback to refine code in the context of a project. Su and McMillan~\cite{su2025static} examine the limitations of language models themselves in static analysis. Our evaluator records success when a program passes all the selected tests.

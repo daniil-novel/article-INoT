@@ -1,0 +1,80 @@
+\documentclass[preprint,11pt,nopreprintline,numbers]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx,booktabs,tabularx,array,placeins,needspace,fvextra}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\providecommand{\botrule}{\bottomrule}
+\setlength{\emergencystretch}{2em}
+\hypersetup{pdftitle={Comparing Language Model Call Strategies to Optimize the Token Budget for Code Generation in Software Engineering Tasks},pdfauthor={Daniil Privezentsev}}
+\journal{Information and Software Technology}
+\newcommand{\MultiCallRole}{\mbox{MultiCall-Role}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\I}{\mathbb{I}}
+\newcommand{\len}[1]{\lvert#1\rvert_{\mathrm{tok}}}
+\theoremstyle{definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+
+\newenvironment{formulakey}{\par\addvspace{.35\baselineskip}\noindent\begin{minipage}{\linewidth}
+\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}}{\end{minipage}\par\addvspace{.3\baselineskip}}
+\newenvironment{symbols}{\par\nopagebreak\smallskip\small\noindent\textit{where}\par\nopagebreak
+\begin{list}{}{\setlength{\leftmargin}{1.05em}\setlength{\rightmargin}{0pt}\setlength{\topsep}{2pt}\setlength{\itemsep}{1pt}\setlength{\parsep}{0pt}}}{\end{list}\smallskip}
+\newcommand{\sym}[2]{\item \(\displaystyle #1\) --- #2.}
+
+
+\begin{document}
+\raggedbottom
+\allowdisplaybreaks[0]
+\begin{frontmatter}
+\title{Comparing Language Model Call Strategies to Optimize the Token Budget for Code Generation in Software Engineering Tasks}
+\author[hse]{Daniil Privezentsev\corref{cor}}
+\ead{daprivezentsev@edu.hse.ru}
+\cortext[cor]{Corresponding author.}
+\affiliation[hse]{organization={National Research University Higher School of Economics},addressline={20 Myasnitskaya Ulitsa},city={Moscow},postcode={101000},country={Russia}}
+\begin{abstract}
+\textbf{Context.} When generating code, is it more economical to give a language model three instructions at once or to send them one at a time?
+
+\textbf{Objectives.} We compared two ways of organizing the same work.
+
+\textbf{Methods.} The first method makes three sequential calls to the same model, assigning a role in each call. The second uses an introspective call, in which one prompt assigns the roles of planner, implementer and reviewer.
+
+In an introspective call, a single prompt asks the model to plan a solution, write a program and check its own code. With three sequential calls, each call assigns the model a separate role and supplies the task context again (the specification and other information provided at the outset). The second and third prompts also include the responses from the preceding stages.
+
+In the main series of experiments, GPT-5.6 Luna worked on 1,000 tasks from BigCodeBench, each of which asked it to write a Python function. We measured the length of prompts and responses in tokens. A token can be a word, part of a word or a punctuation mark. We estimated the cost of the calls using the service's rates for input and output tokens. We ran each finished program on tests hidden from the model. We did not give the model the results, so it could not use that feedback to tailor the program to those tests. A program counted as successful if it passed every test for its task.
+
+
+
+\textbf{Results.} For 986 tasks, the token counters recorded input and output tokens for every attempt under both methods. On average per attempt, one introspective call used 67.6\% fewer tokens than the three sequential calls with named roles combined. To compare quality, we used three attempts per method on 971 of the original 1,000 tasks. The model wrote a fresh program on every attempt, giving \(971 \times 3 = 2{,}913\) programs per method. With an introspective call, 1,562 of 2,913 programs (53.62\%) passed all tests. With three sequential calls with named roles, 1,500 of 2,913 (51.49\%) passed. The success rate was 2.13 percentage points higher with one introspective call than with three separate calls with named roles. On the same tasks, the estimated cost per program that passed every test was 65.5\% lower with one introspective call than with three sequential calls.
+
+\textbf{Conclusion.} We also derived a sufficient condition for saving tokens that accounts for context preparation, model responses and any additional calls needed to correct the code.
+\end{abstract}
+\begin{keyword}
+large language models \sep code generation \sep token budget \sep model call strategies \sep role instructions \sep estimated cost
+\end{keyword}
+\end{frontmatter}
+\input{01-introduction}
+\input{02-method}
+\input{03-analysis}
+\input{04-evaluation}
+\input{05-results}
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\section*{Data availability}
+The publicly archived assignment records and summaries for the expanded BigCodeBench series and the comparison with Self-Collaboration are available in the \href{https://github.com/daniil-novel/article-INoT/blob/008b730a905277079710092ecf3881770eb100fc/submission/fse2027/artifact/fse2027-anonymous-analysis-artifact.zip}{versioned research archive}. The accompanying Supplementary Information file contains analysis scripts, prompts, and the recorded local routing pilot. Appendix~\ref{app:materials} describes the contents and how to verify the results.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+OpenAI Codex assisted with protocol drafting, implementation, analysis and packaging code, literature discovery, consistency checks, language editing, translation, and the Python source for the schematic diagrams. The numerical results were calculated from the recorded experiments. The author takes responsibility for the manuscript.
+
+\input{references}
+\input{appendix-prompts}
+\input{appendix-details}
+\end{document}

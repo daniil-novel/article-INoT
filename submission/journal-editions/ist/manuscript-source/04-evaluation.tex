@@ -1,0 +1,141 @@
+\section{Quality and resource measures}\label{sec:metrics}
+\subsection{Success and cost of the entire procedure}
+Suppose the sample contains $N$ tasks, each assigned $R$ repeated generations. Use $i$ to index a task and $r$ to index its repeat. In the reported series, every repeat was a fresh run of the chosen method. A run included one or more model calls. Its index served to keep track of runs. The index did not set the model's random state at the provider, so repeating a prompt did not guarantee an identical response.
+
+An independent evaluator checks the final program. Its hidden tests are withheld from the model. We denote the test outcome by $q_{ir}\in\{0,1\}$, with one for success and zero for failure. It may differ from the result of the check $\mathcal{V}_{z_i}$ that the procedure can use during a run.
+
+We define the fraction of successful runs $Q$, mean token use $\overline{T}$ and mean cost of model calls $\overline{C}$ as follows.
+\begin{formulakey}
+\begin{equation}
+Q=\frac{1}{NR}\sum_{i=1}^{N}\sum_{r=1}^{R}q_{ir},\quad
+\overline{T}=\frac{1}{NR}\sum_{i,r}T_{ir},\quad
+\overline{C}=\frac{1}{NR}\sum_{i,r}C_{ir}.
+\end{equation}
+\begin{symbols}
+\sym{Q}{fraction of runs whose program passes all final tests}
+\sym{\overline T,\,\overline C}{mean tokens and mean cost per run}
+\sym{N,\ R,\ NR}{number of tasks, repeats per task and total runs of one method}
+\sym{i,\ r}{task and repeat indices}
+\sym{q_{ir}}{test result for task $i$ in repeat $r$, with one for a pass and zero for a failure}
+\sym{T_{ir},\,C_{ir}}{total tokens and cost for the run, including unsuccessful attempts}
+\sym{\sum_{i,r}}{sum over tasks and their repeats}
+\end{symbols}
+\end{formulakey}
+If observations are missing, we report the number of available runs and the number missing alongside the estimate.
+
+We define the efficiency measures as
+\begin{formulakey}
+\begin{equation}
+U_{\mathrm{tok}}=\frac{Q}{\overline{T}},\qquad
+U_{\$}=\frac{Q}{\overline{C}}.
+\label{eq:efficiency}
+\end{equation}
+\begin{symbols}
+\sym{U_{\mathrm{tok}},\,U_{\$}}{successful runs per token and per monetary unit, respectively}
+\sym{Q,\,\overline T,\,\overline C}{fraction passing, mean token count and mean cost per run}
+\end{symbols}
+\end{formulakey}
+With positive denominators, $U_{\mathrm{tok}}$ gives the number of successful runs per token used and $U_{\$}$ the number per monetary unit spent. Both use the total number of successes as their numerator. The denominator is total token use for the first measure and total estimated monetary cost for the second, in each case across all runs. Averaging the individual ratios would give a different measure.
+
+How much does it cost to obtain one program that passes every test? A cheap attempt may rarely produce working code. Alongside cost, we therefore report the pass rate $Q$ and calculate the cost per success over all attempts, including failures. We first report results separately for sets of different types of tasks. If an overall average is needed, the weights are chosen before inspecting the results.
+
+The quantity $Q$ refers to the outcome of the whole procedure, which may include several candidates or repairs. We use the term \emph{success within budget} when the budget is explicitly set and enforced. Success on the first attempt requires a separate calculation. The pass@1 metric refers to one generated candidate without selection based on the hidden tests~\cite{chen2021humaneval}.
+
+\subsection{Additional checks and code properties}
+Additional verification of a program can include execution tests, static analysis and security checks. Let $t_{ir}$, $a_{ir}$ and $u_{ir}$ denote their respective outcomes. Each takes the value $1$ for a pass and zero for a failure. The proportion of runs that pass all three types of check is
+\begin{formulakey}
+\begin{equation}
+\mathrm{VCR}=\frac{1}{NR}\sum_{i,r}\I[t_{ir}=1\land a_{ir}=1\land u_{ir}=1].
+\end{equation}
+\begin{symbols}
+\sym{\mathrm{VCR}}{fraction of runs whose program passes all three checks}
+\sym{N,\,R,\,NR}{number of tasks, repeats per task and total runs of one method}
+\sym{i,\,r,\,\sum_{i,r}}{task index, repeat index and sum over all such pairs}
+\sym{t_{ir},\,a_{ir},\,u_{ir}}{outcomes of execution tests, static analysis and security checks, each coded as one for success and zero for failure}
+\sym{\land,\,\I[\cdot]}{logical AND and the indicator function, which contributes one only if all checks passed}
+\end{symbols}
+\end{formulakey}
+Calculating this measure requires prespecified checks and an outcome for each type. If some checks are missing, we do not calculate the measure for the whole sample.
+
+We introduce an additional index $M$ to describe properties of the code. It combines four features. Cyclomatic complexity describes branching in a program and equals the number of independent paths in its control-flow graph~\cite{mccabe1976}. The other features describe the fraction of duplicate code, the density of analyzer warnings and the proportion of public functions with documentation.
+
+This index describes measurable properties of the program text. Sepidband et al.~\cite{sepidband2025complexity} examine the relationship between complexity metrics and code-generation results. Their study did not evaluate the feature weights proposed here.
+
+Let $\mathrm{CC}$ denote the mean cyclomatic complexity of the functions in a candidate program. Use $\mathrm{Dup}$ for the proportion of duplicate lines, $\mathrm{Warn}$ for the number of warnings per thousand nonblank lines and $\mathrm{Doc}$ for the proportion of documented public functions. To bring the features onto a common scale, we choose positive scale factors $c_{\mathrm{cc}}$ and $c_{\mathrm{warn}}$ in advance using a separate dataset. The normalized values are
+\begin{formulakey}
+\begin{align}
+\widehat{\mathrm{CC}}&=\min(1,\mathrm{CC}/c_{\mathrm{cc}}), &
+\widehat{\mathrm{Warn}}&=\min(1,\mathrm{Warn}/c_{\mathrm{warn}}),\\
+\widehat{\mathrm{Dup}}&=\mathrm{Dup}, &
+\widehat{\mathrm{Doc}}&=\mathrm{Doc}.
+\end{align}
+\begin{symbols}
+\sym{\mathrm{CC},\,\mathrm{Warn}}{mean cyclomatic complexity and warnings per thousand nonblank lines}
+\sym{c_{\mathrm{cc}},\,c_{\mathrm{warn}}}{positive normalization scales for complexity and warnings}
+\sym{\mathrm{Dup},\,\mathrm{Doc}}{fractions of duplicated lines and documented public functions}
+\sym{\widehat{\mathrm{CC}},\,\widehat{\mathrm{Warn}},\,\widehat{\mathrm{Dup}},\,\widehat{\mathrm{Doc}}}{corresponding features on the unit interval, where $\min(1,x)$ caps the value at one}
+\end{symbols}
+\end{formulakey}
+All four values lie in $[0,1]$. The method for detecting duplicates, the list of warnings and the criterion for the presence of documentation are specified in advance. If any feature is unavailable, for example because the program contains no functions, we do not compute $M$. We report the number of such cases separately.
+
+The index is
+\begin{formulakey}
+\begin{align}
+M={}&w_{\mathrm{cc}}(1-\widehat{\mathrm{CC}})
++w_{\mathrm{dup}}(1-\widehat{\mathrm{Dup}})\notag\\
+&+w_{\mathrm{warn}}(1-\widehat{\mathrm{Warn}})
++w_{\mathrm{doc}}\widehat{\mathrm{Doc}}.
+\label{eq:maintainability}
+\end{align}
+\begin{symbols}
+\sym{M}{composite code-property score on the unit interval}
+\sym{w_{\mathrm{cc}},\,w_{\mathrm{dup}},\,w_{\mathrm{warn}},\,w_{\mathrm{doc}}}{weights for complexity, duplication, warnings and documentation}
+\sym{1-\widehat{\mathrm{CC}},\,1-\widehat{\mathrm{Dup}},\,1-\widehat{\mathrm{Warn}}}{contributions of the three features for which lower raw values are preferred}
+\sym{\widehat{\mathrm{Doc}}}{fraction of documented public functions}
+\end{symbols}
+\end{formulakey}
+The weights are nonnegative and sum to one, so $M\in[0,1]$. With other features held constant, reducing complexity, the proportion of duplicates or the number of warnings cannot lower the index. Increasing the proportion of documented functions also cannot lower it. Table~\ref{tab:weights} gives the weights for the proposed scale.
+
+\begin{table}[!ht]
+\caption{Proposed initial weights for the code-property index}
+\label{tab:weights}
+\centering\small\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}lc>{\raggedright\arraybackslash}X@{}}
+\toprule
+Weight & Value & Feature \\
+\midrule
+$w_{\mathrm{cc}}$ & 0.35 & Cyclomatic complexity \\
+$w_{\mathrm{dup}}$ & 0.25 & Code duplication \\
+$w_{\mathrm{warn}}$ & 0.20 & Analyzer warnings \\
+$w_{\mathrm{doc}}$ & 0.20 & Documentation coverage \\
+\botrule
+\end{tabularx}
+\end{table}
+\FloatBarrier
+
+We chose these weights for examining the sensitivity of the results. ISO/IEC~25010:2023~\cite{iso25010} does not prescribe these values. The experiment measured neither expert assessments nor maintenance time.
+
+\begin{formulakey}
+For a program with an available code-property index, the additional score is
+\[
+S=qM^{\lambda},
+\]
+\begin{symbols}
+\sym{S,\,q}{program score and independent test outcome. On failure $q=0$ and the score is zero}
+\sym{M}{composite code-property score from zero to one}
+\sym{\lambda}{weight of the property score, from zero to one, with initial value $0.5$}
+\end{symbols}
+\end{formulakey}
+When $\lambda=0$, we set the factor $M^{\lambda}$ to one, including when $M=0$.
+
+We report the score $S$ alongside the main pass rate $Q$, all the original component measures and the proportion of candidates for which the score could be calculated. The five series that follow did not measure $M$, $S$ or VCR.
+
+\subsection{Error-detection measures}
+The recall of the preliminary check, $\mathrm{SCR}$, is the proportion of incorrect candidates it detects. We divide the number of incorrect candidates it rejects by the total number judged incorrect by independent verification. Alongside recall, we measure the proportion of correct candidates the preliminary procedure rejects in error. Together these measures capture both the detection of errors and the loss of correct solutions.
+
+The measure $\mathrm{RFR}$ is the proportion of applied changes that are still in place after a prespecified period. Calculating it requires observing the use of programs after the changes are made. A single HumanEval run does not provide such data.
+
+If the sample contains no incorrect candidates or no applied changes, the corresponding denominator is zero and the proportion is undefined. The report distinguishes an undefined proportion from a measured value of zero.
+
+
+The reported series did not measure SCR or RFR either.

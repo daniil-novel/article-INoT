@@ -1,0 +1,143 @@
+\section{Problem formulation and notation}\label{sec:problem}
+\subsection{Inputs, outputs and external tools}
+We represent the task specification, code, documentation and tool messages as finite strings. Let $\Sigma$ be a finite alphabet of symbols and $\Sigma^*$ the set of finite strings over that alphabet. The set $\mathcal{X}\subseteq\Sigma^*$ contains valid task descriptions. The set $\mathcal{Y}\subseteq\Sigma^*$ contains representations of solutions, either program text or a set of file changes in a predefined format. We call such a proposed solution a \emph{candidate}. Verification may find syntax errors in the candidate program.
+
+\begin{definition}[Programming task]
+A task $z$ is a tuple $(x,\mathcal{C}_0,\mathcal{Z},\mathcal{V}_z)$, where $x\in\mathcal{X}$ is the specification, $\mathcal{C}_0\in\Sigma^*$ the initial context, $\mathcal{Z}$ a finite set of permitted tools and $\mathcal{V}_z:\mathcal{Y}\to\{0,1\}$ a fixed rule for externally verifying a candidate.
+\end{definition}
+
+In $\mathcal{C}_0$, files, documentation and error logs are recorded with delimiters and source names. Each tool has a text request format, a response format and a time limit. If the time limit expires, the tool returns a specific message. Tool versions and the environment are fixed. In this model verification is reproducible. The same candidate produces the same result in the same environment. We do not model randomness in external checks.
+
+The value $\mathcal{V}_z(y)=1$ means that candidate $y$ passed all prescribed checks within the allotted time. The value $0$ may indicate a failed check, an error or a timeout. The log distinguishes these cases. Success applies to the checks chosen and does not prove that the program is correct on every possible input.
+
+We denote the length of a string $u$ in tokens by $\len{u}$. All lengths use the same fixed tokenizer, the rule for dividing text into tokens. In particular, $L=\len{\mathcal{C}_0}$ is the length of the initial context. The symbol $\bot$ means that the procedure ended without a candidate. In that case it returns this symbol and the reason for stopping. In the formal model this is a known failure. Incomplete experimental runs with an unknown outcome are treated separately under the rules in Sect.~\ref{sec:eval}.
+
+\subsection{Randomness, resources and quality}
+What happens if we give the same model the same task with the same instructions and limits? In one run the code may pass the tests immediately. In another, the model may produce a different program or use more tokens. The model's responses, tool calls and tool results form the history of a run. For example, the event that a program passes verification consists of all histories with that outcome. Its probability is the proportion of successful outcomes we would expect if we ran the procedure repeatedly under the same conditions.
+
+For procedure $A$, let $Y_A$ denote the final program, $T_A$ the number of tokens used, $C_A$ the cost and $\ell_A$ the elapsed time. Usage for a run includes all calls to the model, including those for context preparation and retries. Running the tests takes time. An evaluator that makes no model calls uses none of the model's tokens for testing.
+
+We write $\E[T_A]$ for the mean token use on \emph{the same task}. We estimate it by the mean number of tokens across repeated runs. We estimate the probability of success by the fraction of runs in which the program passed verification. If the procedure terminates normally without producing a program ($\bot$), we record a known failure. If the connection to the environment is lost and the test outcome is unknown, we record a missing outcome. Section~\ref{sec:metrics} describes how we average results across \emph{different tasks}.
+
+We set three limits for a run, $B$ tokens, $B_{\$}$ monetary units and $B_{\ell}$ seconds. Before each paid call, including a call to an auxiliary model, the system reserves the maximum amount the call is allowed to use. It skips the call if the remaining budget is insufficient. No operation may take longer than the remaining time, including context preparation and external verification. The run stops when $B_{\ell}$ is exhausted. If the service cannot reliably enforce a token cap, $B$ is a target and any excess is recorded separately.
+
+
+
+\section{The Hybrid-INoT method}\label{sec:method}
+\subsection{State and introspective pass}
+In the procedure with external feedback, one \emph{iteration} consists of an introspective call followed by verification of the resulting code. We call the execution of the three role instructions in one call an \emph{introspective pass}. If verification finds an error, the next iteration starts a new model call. Before iteration $i$, the system retains the task specification, prepared context, history of attempts, iteration number and remaining token budget. Together these form the state
+\begin{formulakey}
+\begin{equation}
+\sigma_i=(x,\widehat{\mathcal{C}}_i,\mathcal{H}_i,i,b_i).
+\end{equation}
+\begin{symbols}
+\sym{\sigma_i}{state before the call}
+\sym{i}{iteration index}
+\sym{x}{task specification}
+\sym{\widehat{\mathcal C}_i}{prepared context}
+\sym{\mathcal H_i}{history of previous attempts, including programs, scores and diagnostics}
+\sym{b_i}{remaining token budget}
+\end{symbols}
+\end{formulakey}
+If part of the history is sent to the model again, its tokens count toward the new call.
+
+An integer $I\ge1$ sets the maximum number of iterations. In each pass the model produces an integer number of candidates $K\ge1$. We write $\Pi\subseteq\Sigma^*$ for the set of textual plans.
+\begin{formulakey}
+The inputs and outputs of the three actions are related as follows.
+\nopagebreak
+\begin{align}
+r_{\mathrm{plan}} &: (x,\widehat{\mathcal{C}}_i,b_i)\mapsto\pi_i\in\Pi,\\
+r_{\mathrm{work}} &: (\pi_i,\widehat{\mathcal{C}}_i,K)\mapsto(y_{i,1},\ldots,y_{i,K})\in\mathcal{Y}^{K},\\
+r_{\mathrm{crit}} &: ((y_{i,k})_{k=1}^{K},\widehat{\mathcal{C}}_i)\mapsto(s_{i,1},\ldots,s_{i,K})\in[0,1]^K.
+\end{align}
+\begin{symbols}
+\sym{r_{\mathrm{plan}},\,r_{\mathrm{work}},\,r_{\mathrm{crit}}}{operations assigned to the planner, implementer (worker) and reviewer (critic)}
+\sym{i,\ x,\ \widehat{\mathcal C}_i,\ b_i}{iteration index, specification, prepared context and remaining budget}
+\sym{\pi_i\in\Pi}{plan text drawn from the set of admissible plans}
+\sym{K,\ k}{number of candidate programs in the response and candidate index from 1 to $K$}
+\sym{y_{i,k},\ \mathcal Y^K}{text of one candidate and the set of ordered lists of $K$ candidates}
+\sym{s_{i,k}\in[0,1]}{the reviewer's score for the candidate under the given instruction. A higher score indicates a preferred candidate}
+\end{symbols}
+\end{formulakey}
+The experimental prompts label the implementer and reviewer \texttt{IMPLEMENTER} and \texttt{REVIEWER}, respectively (Appendix~\ref{app:prompt-lines}).
+
+A single instruction specifies all three actions. If the plan, candidate programs and their scores cannot be extracted from the response, the controller logs a format error.
+
+The controller selects the program with the highest reviewer score. If several programs share the highest score, the first of them in the response is selected for verification.
+\begin{formulakey}
+\begin{equation*}
+\begin{aligned}
+ k_i^\star &= \min\{k: 1\le k\le K,\ s_{i,k}=\max_{1\le j\le K}s_{i,j}\},\\
+ y_i &=y_{i,k_i^\star},\\
+ s_i &=s_{i,k_i^\star},
+\end{aligned}
+\end{equation*}
+\begin{symbols}
+\sym{i,\ K}{iteration index and number of candidate programs in the response}
+\sym{k,\ j}{candidate indices in that response}
+\sym{k_i^\star}{index of the selected program}
+\sym{y_{i,k},\ s_{i,k}}{program at index $k$ and its reviewer score}
+\sym{y_i,\ s_i}{selected program and its score}
+\end{symbols}
+\end{formulakey}
+\begin{formulakey}
+After the program runs, external verification returns three fields.
+\nopagebreak
+\begin{equation*}
+\begin{aligned}
+ v_i &= \mathcal V_z(y_i)\in\{0,1\},\\
+ M_i &\in [0,1]\cup\{\mathrm{NA}\},\\
+ e_i &\in\Sigma^*,
+\end{aligned}
+\end{equation*}
+\begin{symbols}
+\sym{i,\ z,\ y_i}{iteration index, task and selected program}
+\sym{v_i,\ \mathcal V_z}{verification outcome and task-specific rule, with one for success and zero for failure}
+\sym{M_i}{additional measure of code properties defined in Section~\ref{sec:metrics}.
+NA denotes an unavailable value}
+\sym{e_i,\ \Sigma^*}{diagnostic message and the set of possible text strings}
+\end{symbols}
+\end{formulakey}
+
+\subsection{Selecting the operating mode}\label{subsec:route-rule}
+The controller reads the requirements for organizing the work before the first model call. It normally combines planning, coding and review in one prompt. If the task requires separate workers or parallel execution of independent subtasks, it selects separate calls.
+\begin{formulakey}
+\begin{equation}
+\mathrm{RouteMode}(z)=
+\begin{cases}
+\mathrm{external}, & \varphi_{\mathrm{sep}}(z)=1\ \lor\ \varphi_{\mathrm{par}}(z)=1,\\
+\mathrm{internal}, & \text{otherwise},
+\end{cases}
+\end{equation}
+\begin{symbols}
+\sym{z}{task including its execution requirements}
+\sym{\varphi_{\mathrm{sep}}}{indicator that workers must be separated, for example by requiring a separate reviewer session}
+\sym{\varphi_{\mathrm{par}}}{indicator that independent subtasks must run in parallel}
+\sym{\lor}{logical OR, so either requirement is sufficient}
+\sym{\mathrm{internal},\,\mathrm{external}}{one combined call and separate model calls, respectively}
+\end{symbols}
+\end{formulakey}
+The pilot comparison used the first criterion. If the task record explicitly requires a separate reviewer session, the controller makes three sequential calls and forwards the plan and code between them. Otherwise it makes one call. The route is set before generation and choosing it requires no LLM call. All pilot tasks permit sequential execution. Section~\ref{subsec:route-pilot} reports the measurements.
+
+\subsection{Retries and termination}
+The diagrams in Appendix~\ref{app:uml} show how a run proceeds and when it stops. In a configuration that allows corrections, the result of a test available during the run can be sent to the model in the next prompt. Every model call counts toward the total budget. The final independent tests run after generation has ended.
+
+If no candidate passes, the procedure returns the program with the highest reviewer score among those checked. Its failed external verification result is retained. If every attempt produced only a format error, the system returns $\bot$.
+
+\Needspace{8\baselineskip}
+\begin{proposition}[Finite termination]\label{prop:termination}
+Suppose $I$ is finite. Context preparation, every model call and every external check either finish in finite time or terminate at their time limit. The introspective branch in Fig.~\ref{fig:uml-iteration} then terminates after at most $I$ introspective passes.
+\end{proposition}
+\begin{proof}
+The outer loop contains at most $I$ iterations. Each iteration carries out finitely many operations, each with a time limit. The loop stops early on success or when a limit is reached. The entire procedure therefore terminates in finite time.
+\end{proof}
+
+Finite termination does not imply that the reviewer's scores converge or that the program is correct. The condition $s_i\in[0,1]$ does not force consecutive scores to approach each other. For example, the sequence $0,1,0,1,\ldots$ is bounded, but the absolute difference between consecutive values is always one.
+
+An optional early stopping rule is $|s_i-s_{i-1}|<\varepsilon$, where $i\ge2$ and $\varepsilon>0$ is set in advance. The rule applies to two consecutive passes from which scores could be extracted. It is a practical means of reducing cost and can end the search before a successful program has been found. The rule is disabled in the baseline configuration.
+
+\subsection{Context compression}
+Compression shortens the text sent to the model. It can reduce input token use, but it consumes resources of its own and may remove an important detail. The log records the length of the resulting text and the cost of compression itself.
+
+The mandatory parts of the context include the task specification, constraints, code to be changed and required interfaces. The remaining fragments can be assigned a relevance score, for example using LLMLingua-2~\cite{pan2024llmlingua2}. Figure~\ref{fig:uml-context} in Appendix~\ref{app:uml} shows the order of selection and how the limit is checked. In the experimental comparisons the model received the context without compression.
+\FloatBarrier
