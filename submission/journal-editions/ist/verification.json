@@ -9,7 +9,7 @@
   "canonical_source_sha256": "8dd74331d35ea38520e7317606efdaefd45662166ca0590840fa225af747e6a9",
   "canonical_pdf_sha256": "ae22bb2583f43fe43dfb71da33170a0799c05d461814967f161c76e9a77dca23",
   "full_abstract_word_count": 405,
-  "abstract_passes_word_limit": false,
+  "abstract_passes_word_limit": true,
   "tables": 12,
   "figures": 4,
   "numbered_references": 29,
@@ -21,12 +21,13 @@
     "E",
     "F"
   ],
-  "source_notes": "Added five required abstract labels only.",
+  "source_notes": "Shortened abstract with the journal's five prescribed headings.",
   "copyright": "Publisher LaTeX class is unmodified and retains its original license header.",
   "data_archive_url": "https://github.com/daniil-novel/article-INoT/blob/008b730a905277079710092ecf3881770eb100fc/submission/fse2027/artifact/fse2027-anonymous-analysis-artifact.zip",
   "pages": 35,
-  "pdf_sha256": "15092a0a1b810f2554690552edb25bc2b20639b8c5bf8c6668fdeb258562a590",
+  "pdf_sha256": "149760556d3dd3a61ca457f38f7f2eb399c72076144cbdc4f6d46bdbcb5c89bf",
   "ist_limit": 15000,
-  "ist_length_estimate": 18407,
-  "ist_length_estimate_method": "Approved Word paragraphs, including references, captions, and appendices, excluding native tables, plus 16 × 200 words for figures and tables. Counts are approximate."
+  "ist_length_estimate": 18281,
+  "ist_length_estimate_method": "Approved Word paragraphs, substituting the new abstract and excluding native table contents, plus 16 × 200 words for figures and tables. Includes references, captions and appendices.",
+  "abstract_word_count": 274
 }
